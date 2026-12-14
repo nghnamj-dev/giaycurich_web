@@ -4,6 +4,7 @@ import { notFound } from "next/navigation";
 import { getDict, hasLocale } from "@/lib/i18n";
 import { getJapanItems } from "@/lib/data";
 import { vnd } from "@/lib/format";
+import { Title } from "@/components/Title";
 
 export async function generateMetadata({ params }: PageProps<"/[lang]/order-nhat">): Promise<Metadata> {
   const { lang } = await params;
@@ -19,7 +20,7 @@ export default async function JapanPage({ params }: PageProps<"/[lang]/order-nha
     <section className="section">
       <div className="container">
         <p className="eyebrow">{t.japan.eyebrow}</p>
-        <h1 className="section__title">{t.japan.title}</h1>
+        <Title as="h1" text={t.japan.title} />
         <p className="lead">{t.japan.lead}</p>
         <ol className="steps">{t.japan.steps.map((s, i) => <li key={i}><span>{i + 1}</span>{s}</li>)}</ol>
         <div className="grid">

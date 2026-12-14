@@ -1,5 +1,5 @@
 import type { Metadata, Viewport } from "next";
-import { Be_Vietnam_Pro } from "next/font/google";
+import { Be_Vietnam_Pro, Pacifico } from "next/font/google";
 import { notFound } from "next/navigation";
 import { Suspense } from "react";
 import "../globals.css";
@@ -9,6 +9,7 @@ import { Header } from "@/components/Header";
 import { Footer } from "@/components/Footer";
 import { FloatingContact } from "@/components/FloatingContact";
 
+const script = Pacifico({ subsets: ["latin", "vietnamese"], weight: "400", display: "swap", variable: "--script" });
 const font = Be_Vietnam_Pro({ subsets: ["latin", "vietnamese"], weight: ["400", "500", "600", "700", "800"], display: "swap", variable: "--font" });
 
 export const viewport: Viewport = { themeColor: "#9CAF88", width: "device-width", initialScale: 1 };
@@ -35,7 +36,7 @@ export default async function LangLayout({ children, params }: LayoutProps<"/[la
   if (!hasLocale(lang)) notFound();
   const t = getDict(lang);
   return (
-    <html lang={lang} className={font.variable}>
+    <html lang={lang} className={`${font.variable} ${script.variable}`}>
       <body>
         <Suspense fallback={<div className="header" />}>
           <Header lang={lang} t={t} />

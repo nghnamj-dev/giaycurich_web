@@ -9,10 +9,11 @@ const vi = {
   ticker: ["Mỗi đôi chỉ có một", "100% chính hãng", "Hàng mới mỗi tuần", "Ship đồng giá 25k toàn quốc", "Cọc 100k giữ giày đến 15 ngày"],
   hero: {
     eyebrow: "Giày 2hand chính hãng · Sài Gòn",
-    title1: "Giày cũ.", title2: "Chất rích.", title3: "Mỗi đôi chỉ một.",
+    title1: "Giày cũ.", title2: "Chất rích.", title3: "Mỗi đôi chỉ một.", title3u: "chỉ một",
     lead: "Từng đôi được chọn tận tay, kiểm tra kỹ và chụp ảnh thật. Thấy ưng thì chốt liền, vì hết là hết.",
     ctaSize: "Tìm theo size của bạn", ctaNew: "Xem hàng mới",
     stats: { available: "đôi đang có", newWeek: "đôi mới tuần này", sizes: "size từ" },
+    sticker1: "chỉ 1", sticker2: "đôi mỗi mẫu",
   },
   newArrivals: { eyebrow: "Vừa lên kệ", title: "Hàng mới về", seeAll: "Xem tất cả" },
   shop: {
@@ -26,6 +27,8 @@ const vi = {
     priceRanges: ["Dưới 700k", "700k – 1 triệu", "1 – 1,5 triệu", "Trên 1,5 triệu"],
     tipCm: "Đo chiều dài bàn chân rồi chọn số cm lớn hơn khoảng 0.5 – 1 cm.",
   },
+  finder: { title: "Không chắc size?", lead: "Mỗi hãng một form. Đo chiều dài bàn chân (cm) rồi nhập vào đây, web sẽ lọc ra những đôi có chiều dài vừa với bạn.", label: "Chiều dài bàn chân", go: "Lọc giày vừa", tip: "Mẹo: đứng lên tờ giấy, gót sát tường, đánh dấu ngón dài nhất rồi đo. Web chọn giày dài hơn chân 0.5 – 1.5 cm.", bad: "Nhập chiều dài từ 20 đến 32 cm nhé" },
+  how: { eyebrow: "Đơn giản 3 bước", title: "Mua thế nào?", steps: [["Chọn đôi ưng ý", "Xem ảnh thật, size, chiều dài cm và độ mới của từng đôi."], ["Đặt hàng, chuyển khoản", "Cọc 100k hoặc thanh toán toàn bộ bằng mã QR. Muốn giữ giày thì giữ được tối đa 15 ngày."], ["Nhận giày", "Ship đồng giá 25k toàn quốc, hoặc ghé shop lấy và thử trực tiếp."]] },
   status: { available: "Còn hàng", locked: "Đang có người đặt", held: "Đang được giữ", sold: "Sold out" },
   badge: { new: "Mới", one: "Chỉ 1 đôi" },
   product: {
@@ -59,10 +62,11 @@ const en: Dict = {
   ticker: ["Every pair is one of a kind", "100% authentic", "New drops every week", "25k flat shipping nationwide", "Hold a pair for up to 15 days with a 100k deposit"],
   hero: {
     eyebrow: "Authentic pre-loved shoes · Saigon",
-    title1: "Pre-loved.", title2: "Still rich.", title3: "Only one of each.",
+    title1: "Pre-loved.", title2: "Still rich.", title3: "Only one of each.", title3u: "one of each",
     lead: "Every pair is hand-picked, carefully checked and shot in real photos. Love it? Grab it, because once it's gone, it's gone.",
     ctaSize: "Shop by your size", ctaNew: "See new arrivals",
     stats: { available: "pairs in stock", newWeek: "new this week", sizes: "sizes from" },
+    sticker1: "only 1", sticker2: "of each pair",
   },
   newArrivals: { eyebrow: "Just dropped", title: "New arrivals", seeAll: "See all" },
   shop: {
@@ -76,6 +80,8 @@ const en: Dict = {
     priceRanges: ["Under 700k", "700k – 1M", "1M – 1.5M", "Over 1.5M"],
     tipCm: "Measure your foot, then pick a length about 0.5 – 1 cm longer.",
   },
+  finder: { title: "Not sure about size?", lead: "Every brand fits differently. Measure your foot in cm and we'll show the pairs that fit.", label: "Foot length", go: "Find my fit", tip: "Tip: stand on paper with your heel against a wall, mark your longest toe and measure. We pick shoes 0.5 – 1.5 cm longer than your foot.", bad: "Please enter 20 to 32 cm" },
+  how: { eyebrow: "3 simple steps", title: "How to buy", steps: [["Pick your pair", "Real photos, size, length in cm and condition for every pair."], ["Order & transfer", "Pay a 100k deposit or the full amount by QR. You can also hold a pair for up to 15 days."], ["Get your shoes", "25k flat shipping nationwide, or pick up and try them on in store."]] },
   status: { available: "Available", locked: "Someone is checking out", held: "On hold", sold: "Sold out" },
   badge: { new: "New", one: "Only 1" },
   product: {

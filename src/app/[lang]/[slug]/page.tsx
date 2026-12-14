@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { getDict, hasLocale } from "@/lib/i18n";
 import { getPage, pages } from "@/data/pages";
+import { Title } from "@/components/Title";
 import { site, igUrl, zaloUrl } from "@/config/site";
 
 export const dynamicParams = false;
@@ -25,7 +26,7 @@ export default async function ContentPage({ params }: PageProps<"/[lang]/[slug]"
   return (
     <section className="section">
       <div className="container prose">
-        <h1 className="section__title">{pg.title[lang]}</h1>
+        <Title as="h1" text={pg.title[lang]} />
         {pg.intro[lang] && <p className="lead">{pg.intro[lang]}</p>}
 
         {pg.kind === "size" ? (
