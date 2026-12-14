@@ -8,7 +8,7 @@ import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import type { Product } from "@/lib/types";
 import { fill, type Dict, type Locale } from "@/lib/i18n";
 import { fmtSize } from "@/lib/format";
-import { ProductCard } from "./ProductCard";
+import { ShelfItem } from "./ShelfItem";
 
 const PRICE_RANGES: [number, number][] = [[0, 700000], [700000, 1000000], [1000000, 1500000], [1500000, Infinity]];
 type Sort = "size" | "size-desc" | "new" | "price-asc" | "price-desc";
@@ -116,8 +116,8 @@ export function ShopBrowser({ products, lang, t }: { products: Product[]; lang: 
         {anyFilter && <button className="link-btn" onClick={() => router.replace(`${pathname}#kho-giay`, { scroll: false })}>{s.clear}</button>}
       </div>
 
-      <div className="grid">
-        {shown.length ? shown.map((p, i) => <ProductCard key={p.code} p={p} lang={lang} t={t} priority={i < 4} />) : <div className="empty">{s.empty}</div>}
+      <div className="wall">
+        {shown.length ? <div className="wall__grid">{shown.map((p, i) => <ShelfItem key={p.code} p={p} lang={lang} t={t} i={i} />)}</div> : <div className="empty empty--wall">{s.empty}</div>}
       </div>
 
       {/* Bảng lọc phụ (trượt lên từ dưới trên điện thoại) */}

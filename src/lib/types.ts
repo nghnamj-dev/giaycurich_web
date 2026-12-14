@@ -22,7 +22,9 @@ export interface Product {
   lengthCm: number;        // chiều dài giày (cm)
   price: number;           // VNĐ
   conditionPct: number;    // độ mới, mặc định 90
-  images: string[];        // 7 ảnh, ảnh [0] là ảnh bìa đã chèn khung
+  images: string[];
+  /** Ảnh đã tách nền (PNG/WebP trong suốt) để đặt giày lên kệ trong kho giày. Giai đoạn 2: web tự tách khi đăng. */
+  cutout?: string;        // 7 ảnh, ảnh [0] là ảnh bìa đã chèn khung
   status: ProductStatus;
   soldAt?: string | null;  // ISO date, dùng để tự ẩn sau 14 ngày
   publishedAt: string;     // ISO date lên kệ

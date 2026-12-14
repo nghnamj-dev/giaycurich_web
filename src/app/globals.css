@@ -284,6 +284,61 @@ button { cursor: pointer; }
 .footer__bottom { margin-top: 30px; padding-top: 16px; border-top: 1px solid #333a33; font-size: 13px; color: #8b9087; }
 
 /* ===== Tablet / máy tính ===== */
+/* ===== Kho giày: bức tường kệ đèn ===== */
+.wall { position: relative; border: 2px solid var(--ink); border-radius: calc(var(--radius) + 6px); box-shadow: var(--shadow-lg); overflow: hidden;
+  background:
+    radial-gradient(120% 60% at 50% -10%, rgba(247,245,239,.10), transparent 60%),
+    repeating-linear-gradient(90deg, rgba(255,255,255,.018) 0 2px, transparent 2px 7px),
+    linear-gradient(180deg, #34402f 0%, #283223 100%);
+  padding: 22px 10px 8px; }
+.wall__grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: 8px; row-gap: 26px; }
+.empty--wall { color: var(--off); border-color: rgba(247,245,239,.4); margin: 10px; }
+
+.shelf { --glow: 214,232,190; position: relative; display: flex; flex-direction: column; min-width: 0; text-decoration: none; color: var(--off); padding-top: 18px; isolation: isolate; outline: none;
+  animation: lightOn .9s ease-out both; animation-delay: calc(var(--i, 0) * 70ms); }
+/* đèn rọi từ trên xuống */
+.shelf::before { content: ""; position: absolute; z-index: -1; left: 6%; right: 6%; top: 0; bottom: 30%;
+  background: radial-gradient(60% 85% at 50% 0%, rgba(247,245,239,.30), rgba(var(--glow),.08) 55%, transparent 75%);
+  opacity: .55; transition: opacity .35s, transform .35s; }
+/* bóng đèn nhỏ */
+.shelf::after { content: ""; position: absolute; top: 0; left: 50%; width: 34px; height: 4px; margin-left: -17px; border-radius: 4px; background: #f7f5ef; box-shadow: 0 0 10px 2px rgba(247,245,239,.55); opacity: .7; transition: opacity .35s, box-shadow .35s; }
+.shelf__stage { position: relative; display: grid; place-items: end center; aspect-ratio: 16 / 9; padding: 0 6px; }
+.shelf__shoe { width: 92%; height: 100%; object-fit: contain; object-position: center bottom;
+  filter: drop-shadow(0 6px 6px rgba(0,0,0,.45)); transition: transform .4s cubic-bezier(.2,.8,.2,1), filter .4s; }
+.shelf__ledge { display: block; height: 7px; margin: 2px 4% 0; border-radius: 2px;
+  background: linear-gradient(180deg, rgba(247,245,239,.55), rgba(247,245,239,.15)); box-shadow: 0 1px 0 rgba(0,0,0,.4), 0 10px 18px -6px rgba(0,0,0,.6); transition: box-shadow .35s, background .35s; }
+.shelf__info { display: flex; flex-direction: column; gap: 1px; padding: 10px 6px 4px; text-align: center; }
+.shelf__size { font-size: 12px; color: rgba(247,245,239,.7); }
+.shelf__size b { color: var(--off); font-weight: 800; background: rgba(156,175,136,.28); border: 1px solid rgba(156,175,136,.7); border-radius: 6px; padding: 0 6px; white-space: nowrap; }
+.shelf__name { font-weight: 600; font-size: 13px; line-height: 1.3; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; min-height: 2.6em; margin-top: 4px; }
+.shelf__price { font-weight: 800; font-size: 15px; color: var(--sage); transition: color .3s; }
+.shelf__new { position: absolute; top: -4px; right: 6px; font-size: 10px; font-weight: 800; letter-spacing: .08em; text-transform: uppercase; color: var(--ink); background: var(--sage); border: 1.5px solid var(--ink); padding: 1px 8px; border-radius: 999px; }
+.shelf__status { position: absolute; left: 50%; top: 40%; transform: translate(-50%, -50%) rotate(-10deg); white-space: nowrap; font-weight: 900; font-size: 15px; letter-spacing: .08em; text-transform: uppercase; color: #ff8a7a; border: 2px solid #ff8a7a; background: rgba(20,24,20,.75); padding: 2px 12px; border-radius: 8px; }
+.shelf__status--locked, .shelf__status--held { top: auto; bottom: 4px; transform: translateX(-50%); font-size: 10px; padding: 1px 9px; border-radius: 999px; border-width: 1.5px; }
+.shelf__status--locked { color: #f3c46b; border-color: #f3c46b; }
+.shelf__status--held { color: var(--sage); border-color: var(--sage); }
+.shelf.is-sold .shelf__shoe { filter: grayscale(1) brightness(.55); }
+.shelf.is-sold .shelf__price { color: rgba(247,245,239,.5); text-decoration: line-through; }
+.shelf.is-sold::before, .shelf.is-sold::after { opacity: .15; }
+
+/* bật đèn khi trỏ chuột / chạm / chọn bằng bàn phím */
+.shelf:hover::before, .shelf:focus-visible::before, .shelf:active::before { opacity: 1; transform: scaleY(1.08); }
+.shelf:hover::after, .shelf:focus-visible::after, .shelf:active::after { opacity: 1; box-shadow: 0 0 18px 6px rgba(247,245,239,.8); }
+.shelf:hover .shelf__shoe, .shelf:focus-visible .shelf__shoe, .shelf:active .shelf__shoe { transform: translateY(-10px) scale(1.06);
+  filter: drop-shadow(0 0 14px rgba(var(--glow),.75)) drop-shadow(0 0 32px rgba(var(--glow),.35)) drop-shadow(0 16px 10px rgba(0,0,0,.45)); }
+.shelf:hover .shelf__ledge, .shelf:focus-visible .shelf__ledge { background: linear-gradient(180deg, #f7f5ef, rgba(214,232,190,.5)); box-shadow: 0 0 16px 2px rgba(var(--glow),.6), 0 10px 18px -6px rgba(0,0,0,.6); }
+.shelf:hover .shelf__price, .shelf:focus-visible .shelf__price { color: #d6e8be; }
+.shelf.is-sold:hover .shelf__shoe { filter: grayscale(1) brightness(.75); }
+@keyframes lightOn { 0% { opacity: 0; } 30% { opacity: .5; } 40% { opacity: .15; } 55% { opacity: .85; } 65% { opacity: .5; } 100% { opacity: 1; } }
+
+@media (min-width: 720px) {
+  .wall { padding: 34px 22px 14px; }
+  .wall__grid { grid-template-columns: repeat(3, minmax(0, 1fr)); column-gap: 18px; row-gap: 36px; }
+  .shelf__name { font-size: 14px; }
+}
+@media (min-width: 1000px) { .wall__grid { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
+@media (min-width: 1240px) { .wall__grid { grid-template-columns: repeat(5, minmax(0, 1fr)); } }
+
 @media (min-width: 720px) {
   .grid { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 20px; }
   .rail { grid-auto-columns: 30%; }
@@ -322,4 +377,4 @@ button { cursor: pointer; }
   .header__nav { display: flex; }
   .burger { display: none; }
 }
-@media (prefers-reduced-motion: reduce) { .sticker { animation: none; } html { scroll-behavior: auto; } }
+@media (prefers-reduced-motion: reduce) { .sticker, .shelf { animation: none; } html { scroll-behavior: auto; } }
