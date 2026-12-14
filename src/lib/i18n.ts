@@ -8,7 +8,7 @@ const vi = {
   nav: { shop: "Giày 2hand", japan: "Order Nhật", size: "Chọn size", about: "Câu chuyện", contact: "Liên hệ", menu: "Menu", more: "Thêm" },
   ticker: ["Mỗi đôi chỉ có một", "100% chính hãng", "Hàng mới mỗi tuần", "Ship đồng giá 25k toàn quốc", "Cọc 100k giữ giày đến 15 ngày"],
   hero: {
-    eyebrow: "Giày 2hand chính hãng · Thủ Đức",
+    eyebrow: "Giày 2hand chính hãng · Sài Gòn",
     title1: "Giày cũ.", title2: "Chất rích.", title3: "Mỗi đôi chỉ một.",
     lead: "Từng đôi được chọn tận tay, kiểm tra kỹ và chụp ảnh thật. Thấy ưng thì chốt liền, vì hết là hết.",
     ctaSize: "Tìm theo size của bạn", ctaNew: "Xem hàng mới",
@@ -58,7 +58,7 @@ const en: Dict = {
   nav: { shop: "Pre-loved", japan: "Japan order", size: "Size guide", about: "Our story", contact: "Contact", menu: "Menu", more: "More" },
   ticker: ["Every pair is one of a kind", "100% authentic", "New drops every week", "25k flat shipping nationwide", "Hold a pair for up to 15 days with a 100k deposit"],
   hero: {
-    eyebrow: "Authentic pre-loved shoes · Thu Duc",
+    eyebrow: "Authentic pre-loved shoes · Saigon",
     title1: "Pre-loved.", title2: "Still rich.", title3: "Only one of each.",
     lead: "Every pair is hand-picked, carefully checked and shot in real photos. Love it? Grab it, because once it's gone, it's gone.",
     ctaSize: "Shop by your size", ctaNew: "See new arrivals",
