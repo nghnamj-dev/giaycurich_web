@@ -23,15 +23,15 @@ export function Header({ lang, t }: { lang: Locale; t: Dict }) {
   return (
     <header className="header">
       <div className="container header__inner">
-        <Link href={`/${lang}`} className="header__logo"><Logo /></Link>
+        <button className="burger" aria-label={t.nav.menu} aria-expanded={open} onClick={() => setOpen(!open)}>
+          <span /><span /><span />
+        </button>
         <nav className="header__nav" aria-label="Chính">
           {links.map((l) => <Link key={l.href} href={l.href}>{l.label}</Link>)}
         </nav>
+        <Link href={`/${lang}`} className="header__logo" aria-label="Giày Cũ Rích"><Logo /></Link>
         <div className="header__tools">
           <LangSwitch lang={lang} />
-          <button className="burger" aria-label={t.nav.menu} aria-expanded={open} onClick={() => setOpen(!open)}>
-            <span /><span /><span />
-          </button>
         </div>
       </div>
       {open && (

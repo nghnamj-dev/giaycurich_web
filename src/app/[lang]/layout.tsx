@@ -37,9 +37,6 @@ export default async function LangLayout({ children, params }: LayoutProps<"/[la
   return (
     <html lang={lang} className={font.variable}>
       <body>
-        <div className="ticker" aria-hidden="true">
-          <div className="ticker__track">{[...t.ticker, ...t.ticker, ...t.ticker].map((x, i) => <span key={i}>{x}</span>)}</div>
-        </div>
         <Suspense fallback={<div className="header" />}>
           <Header lang={lang} t={t} />
         </Suspense>
