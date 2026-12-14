@@ -114,7 +114,7 @@ button { cursor: pointer; }
 .card__status--sold { background: var(--sold); font-size: 15px; letter-spacing: .1em; }
 .card__status--locked { background: var(--warn); top: auto; bottom: 10px; transform: translateX(-50%); font-size: 10px; }
 .card__status--held { background: var(--sage-dark); top: auto; bottom: 10px; transform: translateX(-50%); font-size: 10px; }
-.pill { position: absolute; top: 10px; left: 10px; padding: 3px 10px; border-radius: 999px; font-size: 11px; font-weight: 800; text-transform: uppercase; letter-spacing: .06em; }
+.pill { position: absolute; top: 10px; right: 10px; padding: 3px 10px; border-radius: 999px; font-size: 11px; font-weight: 800; text-transform: uppercase; letter-spacing: .06em; }
 .pill--new { background: var(--ink); color: var(--sage); }
 .pill--jp { background: var(--paper); color: var(--sold); border: 1.5px solid var(--sold); }
 
