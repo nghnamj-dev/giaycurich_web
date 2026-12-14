@@ -1,9 +1,8 @@
 import type { NextConfig } from "next";
 
 const nextConfig: NextConfig = {
-  /* config options here */
-  cacheComponents: true,
-  partialPrefetching: true,
+  // Giữ cấu hình đơn giản để chạy tốt trên Cloudflare (OpenNext).
+  poweredByHeader: false,
 };
 
 export default nextConfig;

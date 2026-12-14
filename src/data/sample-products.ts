@@ -1,0 +1,32 @@
+import type { Product } from "@/lib/types";
+
+/**
+ * 20 ĐÔI GIÀY MẪU để xem thử giao diện (ảnh là hình vẽ minh họa).
+ * Giai đoạn 2 sẽ thay bằng dữ liệu thật từ Supabase, đăng qua trang admin.
+ * Ngày lên kệ tính lùi từ hôm nay để mục "Hàng mới về" luôn có hàng khi xem thử.
+ */
+const ago = (days: number) => new Date(Date.now() - days * 86400000).toISOString();
+const imgs = (code: string) => Array.from({ length: 7 }, (_, i) => `/samples/${code}_${i + 1}.svg`);
+
+export const sampleProducts: Product[] = [
+  { code: "GCR1", name: "Nike Air Force 1 '07 White", brand: "Nike", gender: "unisex", sizeEU: 42, lengthCm: 26.5, price: 1150000, conditionPct: 90, status: "available", publishedAt: ago(2), soldAt: null, images: imgs("GCR1") },
+  { code: "GCR2", name: "Adidas Samba OG Black Gum", brand: "Adidas", gender: "unisex", sizeEU: 41, lengthCm: 26, price: 1490000, conditionPct: 90, status: "available", publishedAt: ago(2), soldAt: null, images: imgs("GCR2") },
+  { code: "GCR3", name: "New Balance 550 White Green", brand: "New Balance", gender: "nam", sizeEU: 43, lengthCm: 27.5, price: 1290000, conditionPct: 95, status: "sold", publishedAt: ago(2), soldAt: ago(1), images: imgs("GCR3") },
+  { code: "GCR4", name: "Converse Chuck 70 Hi Parchment", brand: "Converse", gender: "unisex", sizeEU: 39, lengthCm: 24.5, price: 690000, conditionPct: 85, status: "available", publishedAt: ago(2), soldAt: null, images: imgs("GCR4") },
+  { code: "GCR5", name: "Dr. Martens 1461 Black", brand: "Dr. Martens", gender: "nam", sizeEU: 43, lengthCm: 28, price: 1850000, conditionPct: 90, status: "held", publishedAt: ago(2), soldAt: null, images: imgs("GCR5") },
+  { code: "GCR6", name: "Nike Dunk Low Panda", brand: "Nike", gender: "nu", sizeEU: 38.5, lengthCm: 24, price: 1690000, conditionPct: 95, status: "available", publishedAt: ago(2), soldAt: null, images: imgs("GCR6") },
+  { code: "GCR7", name: "Onitsuka Tiger Mexico 66 Yellow", brand: "Onitsuka Tiger", gender: "nu", sizeEU: 37.5, lengthCm: 23.5, price: 1190000, conditionPct: 90, status: "locked", publishedAt: ago(3), soldAt: null, images: imgs("GCR7") },
+  { code: "GCR8", name: "Asics Gel-Kayano 14 Silver", brand: "Asics", gender: "nam", sizeEU: 42.5, lengthCm: 27, price: 1590000, conditionPct: 90, status: "available", publishedAt: ago(3), soldAt: null, images: imgs("GCR8") },
+  { code: "GCR9", name: "Vans Old Skool Black", brand: "Vans", gender: "unisex", sizeEU: 40, lengthCm: 25, price: 550000, conditionPct: 80, status: "available", publishedAt: ago(9), soldAt: null, images: imgs("GCR9") },
+  { code: "GCR10", name: "Puma Suede Classic Navy", brand: "Puma", gender: "nam", sizeEU: 41, lengthCm: 26, price: 590000, conditionPct: 85, status: "available", publishedAt: ago(9), soldAt: null, images: imgs("GCR10") },
+  { code: "GCR11", name: "Clarks Desert Boot Sand", brand: "Clarks", gender: "nam", sizeEU: 42, lengthCm: 26.5, price: 990000, conditionPct: 90, status: "available", publishedAt: ago(9), soldAt: null, images: imgs("GCR11") },
+  { code: "GCR12", name: "Nike Air Max 90 Infrared", brand: "Nike", gender: "nam", sizeEU: 44, lengthCm: 28.5, price: 1390000, conditionPct: 85, status: "sold", publishedAt: ago(9), soldAt: ago(20), images: imgs("GCR12") },
+  { code: "GCR13", name: "Birkenstock Boston Taupe", brand: "Birkenstock", gender: "nu", sizeEU: 37, lengthCm: 24, price: 1250000, conditionPct: 90, status: "available", publishedAt: ago(9), soldAt: null, images: imgs("GCR13") },
+  { code: "GCR14", name: "Adidas Stan Smith White Green", brand: "Adidas", gender: "nu", sizeEU: 36.5, lengthCm: 23, price: 650000, conditionPct: 90, status: "available", publishedAt: ago(16), soldAt: null, images: imgs("GCR14") },
+  { code: "GCR15", name: "Salomon XT-6 Black", brand: "Salomon", gender: "nam", sizeEU: 44.5, lengthCm: 29, price: 2390000, conditionPct: 95, status: "available", publishedAt: ago(16), soldAt: null, images: imgs("GCR15") },
+  { code: "GCR16", name: "New Balance 2002R Grey", brand: "New Balance", gender: "nam", sizeEU: 45, lengthCm: 29.5, price: 1790000, conditionPct: 90, status: "available", publishedAt: ago(16), soldAt: null, images: imgs("GCR16") },
+  { code: "GCR17", name: "Nike Cortez Red White", brand: "Nike", gender: "nu", sizeEU: 36, lengthCm: 22.5, price: 790000, conditionPct: 90, status: "sold", publishedAt: ago(16), soldAt: ago(5), images: imgs("GCR17") },
+  { code: "GCR18", name: "Onitsuka Tiger Serrano Blue", brand: "Onitsuka Tiger", gender: "nu", sizeEU: 38, lengthCm: 24, price: 1090000, conditionPct: 90, status: "available", publishedAt: ago(23), soldAt: null, images: imgs("GCR18") },
+  { code: "GCR19", name: "Crocs Classic Clog Mint", brand: "Crocs", gender: "nu", sizeEU: 37, lengthCm: 23.5, price: 350000, conditionPct: 90, status: "available", publishedAt: ago(23), soldAt: null, images: imgs("GCR19") },
+  { code: "GCR20", name: "Converse One Star Pro Black", brand: "Converse", gender: "nam", sizeEU: 40.5, lengthCm: 25.5, price: 890000, conditionPct: 90, status: "available", publishedAt: ago(23), soldAt: null, images: imgs("GCR20") },
+];

@@ -1,0 +1,64 @@
+"use client";
+import Link from "next/link";
+import { usePathname, useSearchParams } from "next/navigation";
+import { useState } from "react";
+import { Logo } from "./Logo";
+import type { Dict, Locale } from "@/lib/i18n";
+
+export function Header({ lang, t }: { lang: Locale; t: Dict }) {
+  const [open, setOpen] = useState(false);
+  const links = [
+    { href: `/${lang}#kho-giay`, label: t.nav.shop },
+    { href: `/${lang}/order-nhat`, label: t.nav.japan },
+    { href: `/${lang}/chon-size`, label: t.nav.size },
+    { href: `/${lang}/gioi-thieu`, label: t.nav.about },
+    { href: `/${lang}/lien-he`, label: t.nav.contact },
+  ];
+  const extra = [
+    { href: `/${lang}/chinh-hang`, label: lang === "vi" ? "Cam kết chính hãng" : "Authenticity" },
+    { href: `/${lang}/doi-tra`, label: lang === "vi" ? "Chính sách đổi trả" : "Returns" },
+    { href: `/${lang}/review`, label: "Review" },
+    { href: `/${lang}/outfit`, label: "Outfit inspo" },
+  ];
+  return (
+    <header className="header">
+      <div className="container header__inner">
+        <Link href={`/${lang}`} className="header__logo"><Logo /></Link>
+        <nav className="header__nav" aria-label="Chính">
+          {links.map((l) => <Link key={l.href} href={l.href}>{l.label}</Link>)}
+        </nav>
+        <div className="header__tools">
+          <LangSwitch lang={lang} />
+          <button className="burger" aria-label={t.nav.menu} aria-expanded={open} onClick={() => setOpen(!open)}>
+            <span /><span /><span />
+          </button>
+        </div>
+      </div>
+      {open && (
+        <div className="drawer">
+          <nav className="container">
+            {[...links, ...extra].map((l) => <Link key={l.href} href={l.href} onClick={() => setOpen(false)}>{l.label}</Link>)}
+          </nav>
+        </div>
+      )}
+    </header>
+  );
+}
+
+const setCookie = (l: Locale) => { document.cookie = `lang=${l}; path=/; max-age=31536000; samesite=lax`; };
+
+export function LangSwitch({ lang }: { lang: Locale }) {
+  const pathname = usePathname() || `/${lang}`;
+  const sp = useSearchParams();
+  const swap = (to: Locale) => {
+    const rest = pathname.replace(/^\/(vi|en)(?=\/|$)/, "");
+    const q = sp?.toString();
+    return `/${to}${rest}${q ? `?${q}` : ""}`;
+  };
+  return (
+    <div className="lang" role="group" aria-label="Ngôn ngữ / Language">
+      <Link href={swap("vi")} className={lang === "vi" ? "is-on" : ""} hrefLang="vi" onClick={() => setCookie("vi")}>VI</Link>
+      <Link href={swap("en")} className={lang === "en" ? "is-on" : ""} hrefLang="en" onClick={() => setCookie("en")}>EN</Link>
+    </div>
+  );
+}
