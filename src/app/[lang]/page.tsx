@@ -5,7 +5,7 @@ import { getDict, hasLocale } from "@/lib/i18n";
 import { getNewArrivals, getProducts } from "@/lib/data";
 import { ProductCard } from "@/components/ProductCard";
 import { ShopBrowser } from "@/components/ShopBrowser";
-import { fmtSize, vnd } from "@/lib/format";
+import { fmtSize } from "@/lib/format";
 import { Title } from "@/components/Title";
 import { SizeFinder } from "@/components/SizeFinder";
 
@@ -38,17 +38,17 @@ export default async function Home({ params }: PageProps<"/[lang]">) {
             </div>
           </div>
           <div className="hero__stack" aria-hidden="true">
-            {fresh.slice(0, 3).map((p) => (
-              <Link key={p.code} href={`/${lang}/giay/${p.code}`} className="hero__card" tabIndex={-1}>
-                {/* eslint-disable-next-line @next/next/no-img-element */}
-                <img src={p.images[0]} alt="" width={800} height={800} />
-                <span className="hero__cardName">{p.name}</span>
-                <b>{vnd(p.price)}</b>
-              </Link>
-            ))}
+            <div className="hero__badge">
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img src="/brand/gcr-logo.webp" alt="" width={820} height={766} fetchPriority="high" />
+            </div>
+            {/* màn hình nhỏ hơn: hổ nằm ngủ cạnh logo */}
+            <SleepyTiger className="tiger--stack" />
             <span className="sticker"><span><b>{t.hero.sticker1}</b>{t.hero.sticker2}</span></span>
           </div>
         </div>
+        {/* Bé hổ ngủ ở góc trái dưới (màn hình rộng ≥1500px) */}
+        <SleepyTiger className="tiger--side" />
         <div className="container hero__stats">
           <div><b>{avail.length}</b><span>{t.hero.stats.available}</span></div>
           <div><b>{fresh.length}</b><span>{t.hero.stats.newWeek}</span></div>
@@ -85,7 +85,7 @@ export default async function Home({ params }: PageProps<"/[lang]">) {
           <div className="section__head">
             <div><p className="eyebrow">{t.shop.eyebrow}</p><Title text={t.shop.title} /></div>
           </div>
-          <Suspense fallback={<div className="grid" />}>
+          <Suspense fallback={<div className="wall wall--loading" />}>
             <ShopBrowser products={products} lang={lang} t={t} />
           </Suspense>
         </div>
@@ -103,5 +103,17 @@ export default async function Home({ params }: PageProps<"/[lang]">) {
         </div>
       </section>
     </>
+  );
+}
+
+/** Bé hổ pixel nằm ngủ: thở, bong bóng mũi, "z Z Z" bay lên. Trỏ chuột vào thì ngáy to hơn. */
+function SleepyTiger({ className }: { className: string }) {
+  return (
+    <div className={`tiger ${className}`} aria-hidden="true">
+      <span className="tiger__z" /><span className="tiger__z" /><span className="tiger__z" />
+      <span className="tiger__bubble" />
+      {/* eslint-disable-next-line @next/next/no-img-element */}
+      <img className="tiger__img" src="/brand/tiger-sleep.png" alt="" width={59} height={32} />
+    </div>
   );
 }

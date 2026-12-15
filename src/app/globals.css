@@ -67,7 +67,7 @@ button { cursor: pointer; }
 .drawer a { padding: 13px 0; text-decoration: none; font-weight: 700; font-size: 17px; border-bottom: 1.5px solid var(--line); }
 
 /* ===== Hero ===== */
-.hero { background: var(--sage); border-bottom: 2px solid var(--ink); padding: 32px 0 0; overflow: hidden; }
+.hero { position: relative; background: var(--sage); border-bottom: 2px solid var(--ink); padding: 32px 0 0; overflow: hidden; }
 .hero__inner { display: grid; grid-template-columns: minmax(0, 1fr); gap: 28px; align-items: center; }
 .hero__title { font-size: clamp(40px, 10vw, 76px); line-height: 1.04; margin: 0 0 18px; font-weight: 900; letter-spacing: -.03em; }
 .hero__title .script { font-size: 1.05em; display: inline-block; transform: rotate(-4deg); color: var(--off); text-shadow: 3px 3px 0 var(--ink); }
@@ -83,6 +83,61 @@ button { cursor: pointer; }
 .hero__card:nth-child(1) { left: 0; top: 30px; transform: rotate(-7deg); }
 .hero__card:nth-child(2) { right: 0; top: 0; transform: rotate(6deg); }
 .hero__card:nth-child(3) { left: 24%; top: 110px; transform: rotate(-1deg); z-index: 2; }
+/* Logo GCR (đã tách nền): hiện ra nhẹ nhàng, rồi lơ lửng chậm; trỏ chuột thì nghiêng theo */
+.hero__badge { position: absolute; left: 50%; top: 50%; width: min(320px, 88%); translate: -50% -50%; isolation: isolate; animation: badgeIn .9s cubic-bezier(.2,.8,.2,1) both; }
+.hero__badge::before { content: ""; position: absolute; inset: 8% 6%; z-index: -1; border-radius: 50%;
+  background: radial-gradient(closest-side, rgba(247,245,239,.55), rgba(247,245,239,0)); filter: blur(18px); animation: badgeGlow 6s ease-in-out infinite; }
+.hero__badge img { display: block; width: 100%; height: auto; transform-origin: 50% 60%;
+  filter: drop-shadow(0 14px 18px rgba(31,36,32,.28)); animation: badgeFloat 6s ease-in-out .9s infinite;
+  transition: transform .5s cubic-bezier(.2,.8,.2,1), filter .5s; }
+.hero__badge:hover img { transform: rotate(-3deg) scale(1.04); filter: drop-shadow(0 22px 24px rgba(31,36,32,.32)); }
+@keyframes badgeIn { from { opacity: 0; scale: .86; rotate: -6deg; } to { opacity: 1; scale: 1; rotate: 0deg; } }
+@keyframes badgeFloat { 0%, 100% { translate: 0 0; rotate: -1.5deg; } 50% { translate: 0 -10px; rotate: 1.5deg; } }
+@keyframes badgeGlow { 0%, 100% { opacity: .7; scale: 1; } 50% { opacity: 1; scale: 1.06; } }
+/* ===== Bé hổ ngủ (pixel art 59×32 ô, phóng to nguyên lần cho sắc nét) ===== */
+.tiger { --px: 2px; position: absolute; bottom: 0; width: calc(59 * var(--px)); height: calc(32 * var(--px)); }
+/* màn hình rộng: nằm ở khoảng trống bên trái nội dung */
+.tiger--side { display: none; z-index: 1; right: calc(50% + 600px + 24px); }
+/* màn hình nhỏ hơn: nằm ở góc trái dưới, cạnh logo */
+.tiger--stack { z-index: 7; left: 0; }
+.tiger__img { position: absolute; inset: 0; width: 100%; height: 100%; image-rendering: pixelated; transform-origin: 50% 100%; animation: tigerBreathe 3.2s ease-in-out infinite; }
+/* "z Z Z": 3 chữ Z nhỏ → lớn xếp chéo lên trên đầu hổ, lần lượt hiện ra rồi mờ đi, lặp lại như đang ngáy */
+.tiger__z { position: absolute; width: calc(var(--s) * var(--px)); height: calc(var(--s) * var(--px)); opacity: 0;
+  background: url(/brand/tiger-z.png) center / 100% 100% no-repeat; image-rendering: pixelated;
+  filter: drop-shadow(2px 0 0 var(--ink)) drop-shadow(-2px 0 0 var(--ink)) drop-shadow(0 2px 0 var(--ink)) drop-shadow(0 -2px 0 var(--ink));
+  animation: tigerZ 3.6s ease-out infinite; }
+.tiger__z:nth-child(1) { --s: 5; left: calc(20 * var(--px)); top: calc(-4 * var(--px)); }
+.tiger__z:nth-child(2) { --s: 7; left: calc(26 * var(--px)); top: calc(-14 * var(--px)); animation-delay: .45s; }
+.tiger__z:nth-child(3) { --s: 9; left: calc(34 * var(--px)); top: calc(-27 * var(--px)); animation-delay: .9s; }
+/* trỏ chuột (hoặc chạm) vào hổ: ngáy to hơn — thở sâu, "z Z Z" bay nhanh hơn, bong bóng vỡ */
+.tiger { cursor: default; }
+.tiger:hover .tiger__img, .tiger:active .tiger__img { animation: tigerSnore 1.8s ease-in-out infinite; }
+.tiger:hover .tiger__z, .tiger:active .tiger__z { animation: tigerZ 2.4s ease-out infinite; }
+.tiger:hover .tiger__z:nth-child(2), .tiger:active .tiger__z:nth-child(2) { animation-delay: .3s; }
+.tiger:hover .tiger__z:nth-child(3), .tiger:active .tiger__z:nth-child(3) { animation-delay: .6s; }
+/* bong bóng mũi: phồng/xẹp theo nhịp thở; khi ngáy to thì phồng to rồi vỡ */
+.tiger__bubble { position: absolute; z-index: 2; left: calc(19.5 * var(--px)); top: calc(13.5 * var(--px)); width: calc(8 * var(--px)); height: calc(8 * var(--px));
+  border-radius: 50%; border: 2px solid rgba(22,26,22,.55); transform-origin: 0% 60%; pointer-events: none;
+  background: radial-gradient(circle at 32% 30%, #fff 0 14%, rgba(220,238,255,.75) 15% 28%, rgba(190,222,248,.35) 29%);
+  animation: bubbleBreathe 3.2s ease-in-out infinite; }
+.tiger:hover .tiger__bubble, .tiger:active .tiger__bubble { animation: bubblePop 1.8s ease-in infinite; }
+@keyframes bubbleBreathe { 0%, 100% { transform: scale(.18); opacity: .6; } 50% { transform: scale(1); opacity: 1; } }
+@keyframes bubblePop { 0% { transform: scale(.18); opacity: .7; } 70% { transform: scale(1.45); opacity: 1; }
+  76% { transform: scale(1.7); opacity: 0; border-style: dashed; } 100% { transform: scale(.18); opacity: 0; } }
+@keyframes tigerBreathe { 0%, 100% { transform: scale(1, 1); } 50% { transform: scale(1.015, 1.05); } }
+@keyframes tigerSnore { 0%, 100% { transform: scale(1, 1); } 45% { transform: scale(1.03, 1.09); } 60% { transform: scale(1.025, 1.07); } }
+@keyframes tigerZ {
+  0% { opacity: 0; transform: translateY(6px) scale(.4) rotate(-10deg); }
+  10% { opacity: 1; transform: translateY(0) scale(1.12) rotate(4deg); }
+  16% { transform: translateY(0) scale(1) rotate(0deg); }
+  45% { transform: translateY(-4px) rotate(-4deg); }
+  70% { opacity: 1; transform: translateY(-8px) rotate(3deg); }
+  88%, 100% { opacity: 0; transform: translateY(-14px) scale(1.05) rotate(0deg); }
+}
+@media (min-width: 720px) { .tiger--stack { --px: 3px; } }
+@media (min-width: 1500px) { .tiger--side { display: block; --px: 2px; } .tiger--stack { display: none; } }
+@media (min-width: 1640px) { .tiger--side { --px: 3px; } }
+@media (min-width: 2000px) { .tiger--side { --px: 4px; } }
 .sticker { position: absolute; z-index: 6; right: 2%; bottom: 0; width: 104px; height: 104px; border-radius: 50%; background: var(--ink); color: var(--sage); display: grid; place-items: center; text-align: center; font-weight: 800; font-size: 12px; line-height: 1.15; transform: rotate(12deg); animation: wobble 6s ease-in-out infinite; }
 .sticker b { font-family: var(--font-script); font-weight: 400; font-size: 24px; display: block; }
 @keyframes wobble { 50% { transform: rotate(-6deg) scale(1.05); } }
@@ -283,7 +338,6 @@ button { cursor: pointer; }
 .footer__muted { font-size: 14px; color: #a2a79d; }
 .footer__bottom { margin-top: 30px; padding-top: 16px; border-top: 1px solid #333a33; font-size: 13px; color: #8b9087; }
 
-/* ===== Tablet / máy tính ===== */
 /* ===== Kho giày: bức tường kệ đèn ===== */
 .wall { position: relative; border: 2px solid var(--ink); border-radius: calc(var(--radius) + 6px); box-shadow: var(--shadow-lg); overflow: hidden;
   background:
@@ -321,14 +375,28 @@ button { cursor: pointer; }
 .shelf.is-sold .shelf__price { color: rgba(247,245,239,.5); text-decoration: line-through; }
 .shelf.is-sold::before, .shelf.is-sold::after { opacity: .15; }
 
-/* bật đèn khi trỏ chuột / chạm / chọn bằng bàn phím */
-.shelf:hover::before, .shelf:focus-visible::before, .shelf:active::before { opacity: 1; transform: scaleY(1.08); }
-.shelf:hover::after, .shelf:focus-visible::after, .shelf:active::after { opacity: 1; box-shadow: 0 0 18px 6px rgba(247,245,239,.8); }
-.shelf:hover .shelf__shoe, .shelf:focus-visible .shelf__shoe, .shelf:active .shelf__shoe { transform: translateY(-10px) scale(1.06);
+/* bật đèn: trỏ chuột (máy tính), chọn bằng bàn phím, hoặc tự sáng khi cuộn tới giữa màn hình (điện thoại, lớp .is-lit) */
+.shelf.is-lit::before, .shelf:focus-visible::before { opacity: 1; transform: scaleY(1.08); }
+.shelf.is-lit::after, .shelf:focus-visible::after { opacity: 1; box-shadow: 0 0 18px 6px rgba(247,245,239,.8); }
+.shelf.is-lit .shelf__shoe, .shelf:focus-visible .shelf__shoe { transform: translateY(-10px) scale(1.06);
   filter: drop-shadow(0 0 14px rgba(var(--glow),.75)) drop-shadow(0 0 32px rgba(var(--glow),.35)) drop-shadow(0 16px 10px rgba(0,0,0,.45)); }
-.shelf:hover .shelf__ledge, .shelf:focus-visible .shelf__ledge { background: linear-gradient(180deg, #f7f5ef, rgba(214,232,190,.5)); box-shadow: 0 0 16px 2px rgba(var(--glow),.6), 0 10px 18px -6px rgba(0,0,0,.6); }
-.shelf:hover .shelf__price, .shelf:focus-visible .shelf__price { color: #d6e8be; }
-.shelf.is-sold:hover .shelf__shoe { filter: grayscale(1) brightness(.75); }
+.shelf.is-lit .shelf__ledge, .shelf:focus-visible .shelf__ledge { background: linear-gradient(180deg, #f7f5ef, rgba(214,232,190,.5)); box-shadow: 0 0 16px 2px rgba(var(--glow),.6), 0 10px 18px -6px rgba(0,0,0,.6); }
+.shelf.is-lit .shelf__price, .shelf:focus-visible .shelf__price { color: #d6e8be; }
+/* chỉ máy có chuột mới sáng theo hover (tránh "kẹt sáng" sau khi chạm trên điện thoại) */
+@media (hover: hover) {
+  .shelf:hover::before { opacity: 1; transform: scaleY(1.08); }
+  .shelf:hover::after { opacity: 1; box-shadow: 0 0 18px 6px rgba(247,245,239,.8); }
+  .shelf:hover .shelf__shoe { transform: translateY(-10px) scale(1.06);
+    filter: drop-shadow(0 0 14px rgba(var(--glow),.75)) drop-shadow(0 0 32px rgba(var(--glow),.35)) drop-shadow(0 16px 10px rgba(0,0,0,.45)); }
+  .shelf:hover .shelf__ledge { background: linear-gradient(180deg, #f7f5ef, rgba(214,232,190,.5)); box-shadow: 0 0 16px 2px rgba(var(--glow),.6), 0 10px 18px -6px rgba(0,0,0,.6); }
+  .shelf:hover .shelf__price { color: #d6e8be; }
+  .shelf.is-sold:hover .shelf__shoe { filter: grayscale(1) brightness(.75); }
+}
+/* đôi đã bán: đèn không sáng hẳn */
+.shelf.is-sold.is-lit .shelf__shoe, .shelf.is-sold:focus-visible .shelf__shoe { filter: grayscale(1) brightness(.75); }
+.shelf.is-sold.is-lit::before, .shelf.is-sold.is-lit::after { opacity: .3; }
+/* khung chờ khi kho đang tải */
+.wall--loading { min-height: 420px; }
 @keyframes lightOn { 0% { opacity: 0; } 30% { opacity: .5; } 40% { opacity: .15; } 55% { opacity: .85; } 65% { opacity: .5; } 100% { opacity: 1; } }
 
 @media (min-width: 720px) {
@@ -349,6 +417,7 @@ button { cursor: pointer; }
   .contact { grid-template-columns: 1fr 1fr; }
   .masonry { columns: 3; }
   .hero__stack { height: 380px; }
+  .hero__badge { width: 360px; }
   .fab__btn { width: auto; padding: 0 20px; }
   .fab__label { display: inline; }
 }
@@ -359,6 +428,7 @@ button { cursor: pointer; }
   .hero { padding-top: 60px; }
   .hero__inner { grid-template-columns: 1.1fr 1fr; }
   .hero__stack { height: 440px; }
+  .hero__badge { width: 430px; }
   .hero__card { width: 250px; }
   .hero__card:nth-child(1) { left: 4%; top: 30px; }
   .hero__card:nth-child(2) { right: 2%; top: 0; }
@@ -377,4 +447,6 @@ button { cursor: pointer; }
   .header__nav { display: flex; }
   .burger { display: none; }
 }
-@media (prefers-reduced-motion: reduce) { .sticker, .shelf { animation: none; } html { scroll-behavior: auto; } }
+/* Máy tắt hiệu ứng (Windows: Animation effects = Off): chỉ bỏ đèn nhấp nháy khi kệ bật sáng và cuộn mượt.
+   Các chuyển động nhẹ (logo lơ lửng, bé hổ ngủ, giày nhấc lên khi trỏ chuột) vẫn giữ. */
+@media (prefers-reduced-motion: reduce) { .shelf { animation: none; } html { scroll-behavior: auto; } }

@@ -3,7 +3,7 @@
  * Kho giày + bộ lọc. Bộ lọc lưu trên đường link (vd. ?size=42,43) nên
  * shop có thể gửi link "giày size 42" lên Instagram/Zalo cho khách.
  */
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import type { Product } from "@/lib/types";
 import { fill, type Dict, type Locale } from "@/lib/i18n";
@@ -76,6 +76,20 @@ export function ShopBrowser({ products, lang, t }: { products: Product[]; lang: 
   const extraCount = (gender ? 1 : 0) + brands.length + prices.length + (hideSold ? 1 : 0);
   const anyFilter = sizes.length + cms.length + extraCount > 0;
 
+  // ---- điện thoại (không có chuột): kệ nào cuộn tới giữa màn hình thì tự bật đèn ----
+  const gridRef = useRef<HTMLDivElement>(null);
+  const shownKey = shown.map((p) => p.code).join(",");
+  useEffect(() => {
+    const grid = gridRef.current;
+    if (!grid || !window.matchMedia("(hover: none)").matches || !("IntersectionObserver" in window)) return;
+    const io = new IntersectionObserver(
+      (entries) => entries.forEach((e) => e.target.classList.toggle("is-lit", e.isIntersecting)),
+      { rootMargin: "-42% 0px -42% 0px" }, // dải sáng ở giữa màn hình
+    );
+    grid.querySelectorAll(".shelf").forEach((el) => io.observe(el));
+    return () => io.disconnect();
+  }, [shownKey]);
+
   return (
     <div className="shop">
       {/* Thanh size/cm — dính trên đầu khi cuộn */}
@@ -117,7 +131,7 @@ export function ShopBrowser({ products, lang, t }: { products: Product[]; lang: 
       </div>
 
       <div className="wall">
-        {shown.length ? <div className="wall__grid">{shown.map((p, i) => <ShelfItem key={p.code} p={p} lang={lang} t={t} i={i} />)}</div> : <div className="empty empty--wall">{s.empty}</div>}
+        {shown.length ? <div className="wall__grid" ref={gridRef}>{shown.map((p, i) => <ShelfItem key={p.code} p={p} lang={lang} t={t} i={i} />)}</div> : <div className="empty empty--wall">{s.empty}</div>}
       </div>
 
       {/* Bảng lọc phụ (trượt lên từ dưới trên điện thoại) */}
