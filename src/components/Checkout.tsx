@@ -1,0 +1,179 @@
+"use client";
+/**
+ * Đặt mua 1 đôi: (1) điền thông tin → (2) xác nhận → (3) mã VietQR có sẵn số tiền + mã giày, giữ giày 5 phút.
+ * Giai đoạn sau: bước 3 sẽ gọi máy chủ để lưu đơn và khóa giày thật (Supabase), rồi SePay tự xác nhận tiền.
+ */
+import { useEffect, useState } from "react";
+import QRCode from "qrcode";
+import type { Product } from "@/lib/types";
+import type { Dict } from "@/lib/i18n";
+import { vnd } from "@/lib/format";
+import { site } from "@/config/site";
+import { payment } from "@/config/payment";
+import { provinces } from "@/data/provinces";
+import { vietQrPayload } from "@/lib/vietqr";
+
+type Delivery = "ship" | "pickup" | "sameday";
+type Pay = "deposit" | "full";
+type Form = { name: string; phone: string; delivery: Delivery; province: string; ward: string; street: string; note: string; pay: Pay };
+
+export function Checkout({ p, t, onClose }: { p: Product; t: Dict; onClose: () => void }) {
+  const c = t.checkout;
+  const [step, setStep] = useState<1 | 2 | 3 | 4>(1);
+  const [f, setF] = useState<Form>({ name: "", phone: "", delivery: "ship", province: provinces[0], ward: "", street: "", note: "", pay: "deposit" });
+  const [err, setErr] = useState("");
+  const [qr, setQr] = useState("");
+  const [deadline, setDeadline] = useState(0);
+  const [now, setNow] = useState(0);
+
+  const set = <K extends keyof Form>(k: K, v: Form[K]) => setF((x) => ({ ...x, [k]: v }));
+  const needAddr = f.delivery !== "pickup";
+  const fee = f.delivery === "ship" ? site.shippingFee : 0;
+  const total = p.price + fee;
+  const payNow = f.pay === "deposit" ? Math.min(site.deposit, total) : total;
+  const content = `${p.code}`;
+
+  // khóa cuộn trang phía sau + phím Esc để đóng
+  useEffect(() => {
+    const prev = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+    const onKey = (e: KeyboardEvent) => e.key === "Escape" && onClose();
+    window.addEventListener("keydown", onKey);
+    return () => { document.body.style.overflow = prev; window.removeEventListener("keydown", onKey); };
+  }, [onClose]);
+
+  // đồng hồ đếm ngược ở bước QR
+  useEffect(() => {
+    if (step !== 3) return;
+    const id = setInterval(() => setNow(Date.now()), 1000);
+    return () => clearInterval(id);
+  }, [step]);
+
+  function validate() {
+    if (f.name.trim().length < 2) return c.errName;
+    if (!/^0\d{9}$/.test(f.phone.replace(/[\s.]/g, ""))) return c.errPhone;
+    if (needAddr && (!f.ward.trim() || !f.street.trim())) return c.errAddr;
+    return "";
+  }
+
+  async function makeQr() {
+    const payload = vietQrPayload({ bin: payment.bin, account: payment.account, service: payment.service, amount: payNow, content });
+    setQr(await QRCode.toDataURL(payload, { width: 560, margin: 1, errorCorrectionLevel: "M" }));
+    const t0 = Date.now();
+    setNow(t0);
+    setDeadline(t0 + payment.lockMinutes * 60_000);
+    setStep(3);
+  }
+
+  const left = Math.max(0, deadline - now);
+  const mm = String(Math.floor(left / 60000)).padStart(2, "0"), ss = String(Math.floor((left % 60000) / 1000)).padStart(2, "0");
+  const addr = needAddr ? `${f.street}, ${f.ward}, ${f.province}` : c.pickupNote;
+  const dLabel = { ship: c.ship, pickup: c.pickup, sameday: c.sameday }[f.delivery];
+
+  return (
+    <div className="co" role="dialog" aria-modal="true" aria-label={c.buy}>
+      <div className="co__backdrop" onClick={onClose} />
+      <div className="co__panel">
+        <div className="co__head">
+          <ol className="co__steps">{[c.step1, c.step2, c.step3].map((s, i) => <li key={s} className={step >= i + 1 ? "is-on" : ""}><b>{i + 1}</b><span>{s}</span></li>)}</ol>
+          <button className="x" onClick={onClose} aria-label={c.close}>×</button>
+        </div>
+
+        <div className="co__item">
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img src={p.cutout ?? p.images[0]} alt="" />
+          <div><b>{p.name}</b><span>{p.code} · EU {p.sizeEU} · {p.lengthCm} cm</span><strong>{vnd(p.price)}</strong></div>
+        </div>
+
+        {step === 1 && (
+          <form className="co__body" onSubmit={(e) => { e.preventDefault(); const v = validate(); setErr(v); if (!v) setStep(2); }} noValidate>
+            <label className="fld"><span>{c.name}</span><input value={f.name} onChange={(e) => set("name", e.target.value)} autoComplete="name" required /></label>
+            <label className="fld"><span>{c.phone}</span><input value={f.phone} onChange={(e) => set("phone", e.target.value)} inputMode="tel" autoComplete="tel" placeholder="09xx xxx xxx" required /></label>
+
+            <fieldset className="opts"><legend>{c.delivery}</legend>
+              {(["ship", "pickup", "sameday"] as Delivery[]).map((d) => (
+                <label key={d} className={`opt ${f.delivery === d ? "is-on" : ""}`}>
+                  <input type="radio" name="delivery" checked={f.delivery === d} onChange={() => set("delivery", d)} />
+                  <b>{c[d]}</b><small>{c[`${d}Note` as "shipNote"]}</small>
+                </label>
+              ))}
+            </fieldset>
+
+            {needAddr && (
+              <div className="co__addr">
+                <label className="fld"><span>{c.province}</span>
+                  <select value={f.province} onChange={(e) => set("province", e.target.value)}>{provinces.map((x) => <option key={x}>{x}</option>)}</select>
+                </label>
+                <label className="fld"><span>{c.ward}</span><input value={f.ward} onChange={(e) => set("ward", e.target.value)} /></label>
+                <label className="fld fld--wide"><span>{c.street}</span><input value={f.street} onChange={(e) => set("street", e.target.value)} autoComplete="street-address" /></label>
+              </div>
+            )}
+            <label className="fld"><span>{c.note}</span><textarea rows={2} value={f.note} onChange={(e) => set("note", e.target.value)} /></label>
+
+            <fieldset className="opts opts--2"><legend>{c.pay}</legend>
+              {(["deposit", "full"] as Pay[]).map((d) => (
+                <label key={d} className={`opt ${f.pay === d ? "is-on" : ""}`}>
+                  <input type="radio" name="pay" checked={f.pay === d} onChange={() => set("pay", d)} />
+                  <b>{c[d]}</b><small>{c[`${d}Note` as "depositNote"]}</small>
+                </label>
+              ))}
+            </fieldset>
+            {err && <p className="co__err" role="alert">{err}</p>}
+            <button className="btn btn--dark btn--block" type="submit">{c.next}</button>
+          </form>
+        )}
+
+        {step === 2 && (
+          <div className="co__body">
+            <dl className="co__sum">
+              <dt>{c.to}</dt><dd>{f.name} · {f.phone}</dd>
+              <dt>{c.receive}</dt><dd>{dLabel}<br /><small>{addr}</small></dd>
+              {f.note && <><dt>{c.note}</dt><dd>{f.note}</dd></>}
+            </dl>
+            <dl className="co__money">
+              <dt>{c.shoe}</dt><dd>{vnd(p.price)}</dd>
+              <dt>{c.shipFee}</dt><dd>{f.delivery === "ship" ? vnd(fee) : f.delivery === "pickup" ? c.free : c.later}</dd>
+              <dt>{c.total}</dt><dd>{vnd(total)}</dd>
+              <dt className="big">{c.payNow}</dt><dd className="big">{vnd(payNow)}</dd>
+              {total > payNow && <><dt>{c.remain}</dt><dd>{vnd(total - payNow)}</dd></>}
+            </dl>
+            <div className="co__row">
+              <button className="btn btn--ghost" onClick={() => setStep(1)}>{c.back}</button>
+              <button className="btn btn--dark" onClick={makeQr}>{c.confirm}</button>
+            </div>
+          </div>
+        )}
+
+        {step === 3 && (
+          <div className="co__body co__pay">
+            <div className={`co__qr ${left === 0 ? "is-expired" : ""}`}>
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              {qr && <img src={qr} alt="VietQR" width={280} height={280} />}
+              <span className="co__qrBrand">VietQR · napas 247</span>
+            </div>
+            {left > 0
+              ? <p className="co__timer">{c.timer} <b>{mm}:{ss}</b></p>
+              : <p className="co__err">{c.expired} <button className="link-btn" onClick={makeQr}>{c.renew}</button></p>}
+            <dl className="co__money">
+              <dt>{c.amount}</dt><dd className="big">{vnd(payNow)}</dd>
+              <dt>{c.content}</dt><dd><code>{content}</code></dd>
+              <dt>{c.bank}</dt><dd>{payment.bankName}</dd>
+              <dt>{c.holder}</dt><dd>{payment.accountName || c.notSet}</dd>
+            </dl>
+            <p className="co__hint">{c.qrHint}</p>
+            <button className="btn btn--dark btn--block" disabled={left === 0} onClick={() => setStep(4)}>{c.paid}</button>
+          </div>
+        )}
+
+        {step === 4 && (
+          <div className="co__body co__done">
+            <p className="co__check">✓</p>
+            <p>{c.thanks}</p>
+            <p className="co__muted">{c.previewNote}</p>
+            <button className="btn btn--dark btn--block" onClick={onClose}>{c.close}</button>
+          </div>
+        )}
+      </div>
+    </div>
+  );
+}

@@ -134,6 +134,68 @@ button { cursor: pointer; }
   70% { opacity: 1; transform: translateY(-8px) rotate(3deg); }
   88%, 100% { opacity: 0; transform: translateY(-14px) scale(1.05) rotate(0deg); }
 }
+/* ===== Đặt mua + VietQR ===== */
+.co { position: fixed; inset: 0; z-index: 120; display: flex; align-items: flex-end; justify-content: center; }
+.co__backdrop { position: absolute; inset: 0; background: rgba(22,26,22,.55); }
+.co__panel { position: relative; width: 100%; max-width: 560px; max-height: 94vh; overflow-y: auto; background: var(--off); border: 2px solid var(--ink); border-bottom: 0; border-radius: 22px 22px 0 0; box-shadow: var(--shadow-lg); padding: 16px 18px calc(20px + env(safe-area-inset-bottom)); animation: coUp .28s cubic-bezier(.2,.8,.2,1); }
+@keyframes coUp { from { transform: translateY(40px); opacity: 0; } }
+.co__head { display: flex; align-items: center; gap: 10px; margin-bottom: 12px; }
+.co__head .x { margin-left: auto; width: 40px; height: 40px; border-radius: 50%; border: 2px solid var(--ink); background: var(--paper); font-size: 22px; line-height: 1; cursor: pointer; flex: none; }
+.co__steps { display: flex; gap: 6px; list-style: none; margin: 0; padding: 0; flex: 1; min-width: 0; }
+.co__steps li { display: flex; align-items: center; gap: 6px; font-size: 12px; font-weight: 700; color: var(--muted); min-width: 0; }
+.co__steps li span { display: none; white-space: nowrap; }
+.co__steps li b { width: 26px; height: 26px; border-radius: 50%; border: 2px solid var(--ink); display: grid; place-items: center; background: var(--paper); flex: none; }
+.co__steps li.is-on { color: var(--ink); }
+.co__steps li.is-on b { background: var(--sage); }
+.co__steps li.is-on:last-of-type span, .co__steps li.is-on:has(+ li:not(.is-on)) span { display: inline; }
+.co__item { display: flex; gap: 12px; align-items: center; padding: 10px; border: 2px solid var(--ink); border-radius: 14px; background: var(--paper); margin-bottom: 14px; }
+.co__item img { width: 84px; height: 56px; object-fit: contain; flex: none; }
+.co__item div { display: flex; flex-direction: column; min-width: 0; font-size: 13px; }
+.co__item b { font-size: 14px; line-height: 1.3; }
+.co__item span { color: var(--muted); }
+.co__body { display: flex; flex-direction: column; gap: 12px; }
+.fld { display: flex; flex-direction: column; gap: 4px; font-size: 13px; font-weight: 700; }
+.fld input, .fld select, .fld textarea { font: inherit; font-weight: 500; font-size: 16px; padding: 11px 12px; border: 2px solid var(--ink); border-radius: 12px; background: var(--paper); color: var(--ink); width: 100%; }
+.fld input:focus, .fld select:focus, .fld textarea:focus { outline: none; box-shadow: 3px 3px 0 var(--sage-deep); }
+.co__addr { display: grid; grid-template-columns: minmax(0, 1fr); gap: 10px; }
+.opts { border: 0; margin: 0; padding: 0; display: grid; gap: 8px; }
+.opts legend { font-size: 13px; font-weight: 700; margin-bottom: 4px; }
+.opt { position: relative; display: flex; flex-direction: column; padding: 10px 12px 10px 40px; border: 2px solid var(--ink); border-radius: 12px; background: var(--paper); cursor: pointer; transition: transform .15s, box-shadow .15s, background .15s; }
+.opt input { position: absolute; left: 13px; top: 13px; width: 18px; height: 18px; accent-color: var(--ink); margin: 0; }
+.opt b { font-size: 15px; }
+.opt small { color: var(--muted); font-size: 12px; }
+.opt.is-on { background: var(--sage-soft); box-shadow: 3px 3px 0 var(--ink); transform: translate(-1px, -1px); }
+.co__err { color: var(--sold); font-weight: 700; font-size: 14px; margin: 0; }
+.co__row { display: grid; grid-template-columns: auto 1fr; gap: 10px; }
+.co__sum, .co__money { display: grid; grid-template-columns: auto 1fr; gap: 6px 14px; margin: 0; padding: 12px 14px; border: 2px solid var(--ink); border-radius: 14px; background: var(--paper); font-size: 14px; }
+.co__sum dt, .co__money dt { color: var(--muted); font-weight: 600; }
+.co__sum dd, .co__money dd { margin: 0; text-align: right; font-weight: 700; }
+.co__sum small { font-weight: 500; color: var(--muted); }
+.co__money .big { font-size: 18px; font-weight: 900; color: var(--ink); }
+.co__money dd.big { color: var(--sage-dark); }
+.co__money code { font-size: 16px; background: var(--sage-soft); border: 1.5px solid var(--ink); border-radius: 6px; padding: 1px 8px; }
+.co__pay { align-items: stretch; }
+.co__qr { align-self: center; width: min(280px, 100%); padding: 12px 12px 8px; border: 2px solid var(--ink); border-radius: 18px; background: #fff; box-shadow: var(--shadow); text-align: center; }
+.co__qr img { width: 100%; height: auto; display: block; image-rendering: pixelated; }
+.co__qrBrand { font-size: 11px; font-weight: 800; letter-spacing: .06em; color: var(--muted); }
+.co__qr.is-expired img { opacity: .15; filter: blur(2px); }
+.co__timer { text-align: center; margin: 0; font-weight: 600; }
+.co__timer b { font-size: 22px; font-variant-numeric: tabular-nums; background: var(--ink); color: var(--sage); border-radius: 8px; padding: 0 8px; margin-left: 4px; }
+.co__hint { font-size: 13px; color: var(--muted); margin: 0; }
+.co__done { text-align: center; }
+.co__check { margin: 4px auto 0; width: 64px; height: 64px; border-radius: 50%; border: 2px solid var(--ink); background: var(--sage); display: grid; place-items: center; font-size: 32px; font-weight: 900; box-shadow: var(--shadow); }
+.co__muted { font-size: 12px; color: var(--muted); }
+.btn[disabled] { opacity: .4; pointer-events: none; }
+@media (min-width: 720px) {
+  .co { align-items: center; }
+  .co__panel { border-bottom: 2px solid var(--ink); border-radius: 22px; padding: 22px 24px; }
+  .co__steps li span { display: inline; }
+  .co__addr { grid-template-columns: 1fr 1fr; }
+  .co__addr .fld--wide { grid-column: 1 / -1; }
+  .opts { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .opts--2 { grid-template-columns: 1fr 1fr; }
+}
+
 @media (min-width: 720px) { .tiger--stack { --px: 3px; } }
 @media (min-width: 1500px) { .tiger--side { display: block; --px: 2px; } .tiger--stack { display: none; } }
 @media (min-width: 1640px) { .tiger--side { --px: 3px; } }
