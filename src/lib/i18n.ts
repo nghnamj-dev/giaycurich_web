@@ -13,7 +13,7 @@ const vi = {
     shop: "Giày 2hand",
     japan: "Giày order",
     size: "Hướng dẫn chọn size",
-    about: "Câu chuyện",
+    about: "Về tụi mình",
     contact: "Liên hệ",
     menu: "Menu",
     more: "Thêm",
