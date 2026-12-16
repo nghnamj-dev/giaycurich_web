@@ -12,7 +12,7 @@ const vi = {
   nav: {
     shop: "Giày 2hand",
     japan: "Giày New Order",
-    size: "Chọn size",
+    size: "Hướng dẫn chọn size",
     about: "Câu chuyện",
     contact: "Liên hệ",
     menu: "Menu",
