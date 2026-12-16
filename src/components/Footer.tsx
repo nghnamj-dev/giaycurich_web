@@ -27,6 +27,9 @@ export function Footer({ lang, t }: { lang: Locale; t: Dict }) {
           <h4>{t.footer.follow}</h4>
           <a href={igUrl(site.instagram.men)} target="_blank" rel="noopener">Instagram @{site.instagram.men}</a>
           <a href={igUrl(site.instagram.women)} target="_blank" rel="noopener">Instagram @{site.instagram.women}</a>
+          {site.zaloCommunity
+            ? <a href={site.zaloCommunity} target="_blank" rel="noopener">{lang === "vi" ? "Group cộng đồng Zalo" : "Zalo community group"}</a>
+            : <span className="footer__pending">{lang === "vi" ? "Group cộng đồng Zalo (sắp có link)" : "Zalo community group (link coming soon)"}</span>}
           {site.tiktok && <a href={site.tiktok} target="_blank" rel="noopener">TikTok</a>}
         </div>
       </div>

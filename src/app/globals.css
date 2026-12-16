@@ -416,6 +416,7 @@ button { cursor: pointer; }
 .footer a { text-decoration: none; }
 .footer a:hover { color: var(--sage); }
 .footer__muted { font-size: 14px; color: #a2a79d; }
+.footer__pending { display: block; padding: 4px 0; color: #8b9087; font-size: 14px; }
 .footer__bottom { margin-top: 30px; padding-top: 16px; border-top: 1px solid #333a33; font-size: 13px; color: #8b9087; }
 
 /* ===== Kho giày: bức tường kệ đèn ===== */
