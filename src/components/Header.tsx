@@ -16,7 +16,7 @@ export function Header({ lang, t }: { lang: Locale; t: Dict }) {
   ];
   const extra = [
     { href: `/${lang}/chinh-hang`, label: lang === "vi" ? "Cam kết chính hãng" : "Authenticity" },
-    { href: `/${lang}/doi-tra`, label: lang === "vi" ? "Chính sách đổi trả" : "Returns" },
+    { href: `/${lang}/doi-tra`, label: lang === "vi" ? "Chính sách mua hàng / đổi trả" : "Ordering & returns" },
     { href: `/${lang}/review`, label: "Review" },
     { href: `/${lang}/outfit`, label: "Outfit inspo" },
   ];

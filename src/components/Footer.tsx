@@ -17,7 +17,7 @@ export function Footer({ lang, t }: { lang: Locale; t: Dict }) {
           <h4>{t.footer.pages}</h4>
           <Link href={L("gioi-thieu")}>{t.nav.about}</Link>
           <Link href={L("chinh-hang")}>{lang === "vi" ? "Cam kết chính hãng" : "Authenticity"}</Link>
-          <Link href={L("doi-tra")}>{lang === "vi" ? "Chính sách đổi trả" : "Returns"}</Link>
+          <Link href={L("doi-tra")}>{lang === "vi" ? "Chính sách mua hàng / đổi trả" : "Ordering & returns"}</Link>
           <Link href={L("chon-size")}>{t.nav.size}</Link>
           <Link href={L("review")}>Review</Link>
           <Link href={L("outfit")}>Outfit inspo</Link>
