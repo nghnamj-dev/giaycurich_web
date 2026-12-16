@@ -8,19 +8,24 @@ import QRCode from "qrcode";
 import type { Product } from "@/lib/types";
 import type { Dict } from "@/lib/i18n";
 import { vnd } from "@/lib/format";
-import { site } from "@/config/site";
+import { site, zaloUrl } from "@/config/site";
 import { payment } from "@/config/payment";
 import { provinces } from "@/data/provinces";
 import { vietQrPayload } from "@/lib/vietqr";
 
 type Delivery = "ship" | "pickup" | "sameday";
 type Pay = "deposit" | "full";
-type Form = { name: string; phone: string; delivery: Delivery; province: string; ward: string; street: string; note: string; pay: Pay };
+type Form = { name: string; phone: string; delivery: Delivery; province: string; ward: string; street: string; note: string; pay: Pay; pickupDate: string };
+
+/** yyyy-mm-dd theo giờ máy khách, cộng thêm n ngày */
+const isoDay = (n = 0) => { const d = new Date(Date.now() + n * 86400000); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`; };
+const viDate = (iso: string) => iso.split("-").reverse().join("/");
+const HOLD_DAYS = 15;
 
 export function Checkout({ p, t, onClose }: { p: Product; t: Dict; onClose: () => void }) {
   const c = t.checkout;
   const [step, setStep] = useState<1 | 2 | 3 | 4>(1);
-  const [f, setF] = useState<Form>({ name: "", phone: "", delivery: "ship", province: provinces[0], ward: "", street: "", note: "", pay: "deposit" });
+  const [f, setF] = useState<Form>({ name: "", phone: "", delivery: "ship", province: provinces[0], ward: "", street: "", note: "", pay: "deposit", pickupDate: "" });
   const [err, setErr] = useState("");
   const [qr, setQr] = useState("");
   const [deadline, setDeadline] = useState(0);
@@ -28,9 +33,11 @@ export function Checkout({ p, t, onClose }: { p: Product; t: Dict; onClose: () =
 
   const set = <K extends keyof Form>(k: K, v: Form[K]) => setF((x) => ({ ...x, [k]: v }));
   const needAddr = f.delivery !== "pickup";
+  const pay: Pay = f.delivery === "sameday" ? "full" : f.pay; // giao trong ngày: bắt buộc trả đủ
+  const zalo = zaloUrl(site.zalo);
   const fee = f.delivery === "ship" ? site.shippingFee : 0;
   const total = p.price + fee;
-  const payNow = f.pay === "deposit" ? Math.min(site.deposit, total) : total;
+  const payNow = pay === "deposit" ? Math.min(site.deposit, total) : total;
   const content = `${p.code}`;
 
   // khóa cuộn trang phía sau + phím Esc để đóng
@@ -53,6 +60,7 @@ export function Checkout({ p, t, onClose }: { p: Product; t: Dict; onClose: () =
     if (f.name.trim().length < 2) return c.errName;
     if (!/^0\d{9}$/.test(f.phone.replace(/[\s.]/g, ""))) return c.errPhone;
     if (needAddr && (!f.ward.trim() || !f.street.trim())) return c.errAddr;
+    if (f.delivery === "pickup" && (!f.pickupDate || f.pickupDate < isoDay() || f.pickupDate > isoDay(HOLD_DAYS))) return c.errDate;
     return "";
   }
 
@@ -99,6 +107,12 @@ export function Checkout({ p, t, onClose }: { p: Product; t: Dict; onClose: () =
               ))}
             </fieldset>
 
+            {f.delivery === "pickup" && (
+              <label className="fld"><span>{c.pickupDate}</span>
+                <input type="date" value={f.pickupDate} min={isoDay()} max={isoDay(HOLD_DAYS)} onChange={(e) => set("pickupDate", e.target.value)} />
+                <small className="fld__note">{c.pickupDateNote}</small>
+              </label>
+            )}
             {needAddr && (
               <div className="co__addr">
                 <label className="fld"><span>{c.province}</span>
@@ -110,6 +124,12 @@ export function Checkout({ p, t, onClose }: { p: Product; t: Dict; onClose: () =
             )}
             <label className="fld"><span>{c.note}</span><textarea rows={2} value={f.note} onChange={(e) => set("note", e.target.value)} /></label>
 
+            {f.delivery === "sameday" ? (
+              <div className="co__sameday">
+                <p><b>{c.pay}: {c.full}</b><br />{c.samedayPay}</p>
+                <ZaloBtn href={zalo} c={c} />
+              </div>
+            ) : (
             <fieldset className="opts opts--2"><legend>{c.pay}</legend>
               {(["deposit", "full"] as Pay[]).map((d) => (
                 <label key={d} className={`opt ${f.pay === d ? "is-on" : ""}`}>
@@ -118,6 +138,7 @@ export function Checkout({ p, t, onClose }: { p: Product; t: Dict; onClose: () =
                 </label>
               ))}
             </fieldset>
+            )}
             {err && <p className="co__err" role="alert">{err}</p>}
             <button className="btn btn--dark btn--block" type="submit">{c.next}</button>
           </form>
@@ -128,6 +149,7 @@ export function Checkout({ p, t, onClose }: { p: Product; t: Dict; onClose: () =
             <dl className="co__sum">
               <dt>{c.to}</dt><dd>{f.name} · {f.phone}</dd>
               <dt>{c.receive}</dt><dd>{dLabel}<br /><small>{addr}</small></dd>
+              {f.delivery === "pickup" && <><dt>{c.pickupDate}</dt><dd>{viDate(f.pickupDate)}</dd></>}
               {f.note && <><dt>{c.note}</dt><dd>{f.note}</dd></>}
             </dl>
             <dl className="co__money">
@@ -161,6 +183,7 @@ export function Checkout({ p, t, onClose }: { p: Product; t: Dict; onClose: () =
               <dt>{c.holder}</dt><dd>{payment.accountName || c.notSet}</dd>
             </dl>
             <p className="co__hint">{c.qrHint}</p>
+            {f.delivery === "sameday" && <ZaloBtn href={zalo} c={c} />}
             <button className="btn btn--dark btn--block" disabled={left === 0} onClick={() => setStep(4)}>{c.paid}</button>
           </div>
         )}
@@ -169,11 +192,22 @@ export function Checkout({ p, t, onClose }: { p: Product; t: Dict; onClose: () =
           <div className="co__body co__done">
             <p className="co__check">✓</p>
             <p>{c.thanks}</p>
+            {f.delivery === "sameday" && <ZaloBtn href={zalo} c={c} />}
             <p className="co__muted">{c.previewNote}</p>
             <button className="btn btn--dark btn--block" onClick={onClose}>{c.close}</button>
           </div>
         )}
       </div>
     </div>
+  );
+}
+
+function ZaloBtn({ href, c }: { href: string; c: Dict["checkout"] }) {
+  if (!href) return null;
+  return (
+    <a className="zalo-btn" href={href} target="_blank" rel="noopener">
+      <span className="zalo-btn__ico">Zalo</span>
+      <span><b>{c.zaloBtn}</b><small>{c.zaloSub}</small></span>
+    </a>
   );
 }

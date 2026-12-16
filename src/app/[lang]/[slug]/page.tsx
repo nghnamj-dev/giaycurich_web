@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { getDict, hasLocale } from "@/lib/i18n";
 import { getPage, pages } from "@/data/pages";
+import { sizeChart } from "@/data/size-chart";
 import { Title } from "@/components/Title";
 import { site, igUrl, zaloUrl } from "@/config/site";
 
@@ -35,7 +36,17 @@ export default async function ContentPage({ params }: PageProps<"/[lang]/[slug]"
           pg.body[lang].map((b, i) => <p key={i} className={b.startsWith("[") ? "placeholder" : ""}>{b}</p>)
         )}
 
-        {pg.kind === "size" && <div className="ph-box">{vi ? "Ảnh bảng size sẽ hiển thị ở đây" : "Size chart image goes here"}</div>}
+        {pg.kind === "size" && (
+          <div className="sizetable">
+            <p className="sizetable__cap">Onitsuka Tiger · {vi ? "Bảng size" : "Size chart"}</p>
+            <table>
+              <thead><tr><th>{vi ? "Nhật (cm)" : "Japan (cm)"}</th><th>US<br /><small>{vi ? "Nam / Unisex" : "Men / Unisex"}</small></th><th>US<br /><small>{vi ? "Nữ" : "Women"}</small></th><th>EU</th></tr></thead>
+              <tbody>{sizeChart.map(([cm, m, w, eu]) => (
+                <tr key={cm}><td><b>{cm.toFixed(1)}</b></td><td>{m}</td><td>{w || "–"}</td><td><b>{eu}</b></td></tr>
+              ))}</tbody>
+            </table>
+          </div>
+        )}
 
         {pg.kind === "gallery" && (
           <>

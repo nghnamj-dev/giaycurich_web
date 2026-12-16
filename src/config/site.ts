@@ -12,7 +12,7 @@ export const site = {
   mapQuery: "238/3A Hoàng Diệu 2, Linh Trung, Thủ Đức, Hồ Chí Minh",
   hours: "10:00 – 22:00",
   phone: "0764586791",
-  zalo: "",                 // TODO: số Zalo nhắn riêng
+  zalo: "0764586791",       // Zalo shop: Giày Cũ Rích
   zaloGroups: [] as { name: string; url: string }[], // TODO: link nhóm cộng đồng Zalo
   instagram: {
     men: "giaycurich.sg",

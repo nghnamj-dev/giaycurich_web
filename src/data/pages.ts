@@ -28,8 +28,8 @@ export const pages: ContentPage[] = [
     title: { vi: "Hướng dẫn chọn size", en: "Size guide" },
     intro: { vi: "Giày 2hand mỗi hãng một form. Đo chân theo cm là cách chính xác nhất.", en: "Every brand fits differently. Measuring your foot in cm is the most reliable way." },
     body: {
-      vi: ["Đặt tờ giấy sát tường, đứng lên với gót chạm tường, đánh dấu đầu ngón chân dài nhất rồi đo khoảng cách.", "Chọn giày có chiều dài lớn hơn chân khoảng 0.5 – 1 cm.", "Onitsuka Tiger form ôm chân, nên tăng 0.5 size so với size chân thật.", "[Chờ chủ shop tải ảnh bảng size và thêm lưu ý cho các hãng khác]"],
-      en: ["Put a sheet of paper against a wall, stand with your heel on the wall, mark your longest toe and measure.", "Pick a shoe about 0.5 – 1 cm longer than your foot.", "Onitsuka Tiger runs narrow, so go up 0.5 size from your usual size.", "[Size chart and more brand notes coming soon]"] } },
+      vi: ["Đặt tờ giấy sát tường, đứng lên với gót chạm tường, đánh dấu đầu ngón chân dài nhất rồi đo khoảng cách.", "Chọn giày có chiều dài lớn hơn chân khoảng 0.5 – 1 cm.", "Onitsuka Tiger form ôm chân, nên tăng 0.5 size so với size chân thật.", "Bảng dưới là bảng size Onitsuka Tiger. Size EU của giày trên web được ghi theo bảng này, tra theo chiều dài cm."],
+      en: ["Put a sheet of paper against a wall, stand with your heel on the wall, mark your longest toe and measure.", "Pick a shoe about 0.5 – 1 cm longer than your foot.", "Onitsuka Tiger runs narrow, so go up 0.5 size from your usual size.", "The table below is the Onitsuka Tiger size chart. EU sizes on this site follow it, matched by length in cm."] } },
   { slug: "review", kind: "gallery",
     title: { vi: "Review từ khách", en: "Customer reviews" },
     intro: { vi: "Ảnh và cảm nhận thật từ khách của shop.", en: "Real photos and feedback from our customers." },

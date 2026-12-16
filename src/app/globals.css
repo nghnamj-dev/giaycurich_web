@@ -42,6 +42,14 @@ button { cursor: pointer; }
 .btn--ghost { background: transparent; }
 .btn--sm { min-height: 38px; padding: 7px 14px; font-size: 14px; }
 .btn--block { flex: 1; }
+.fld__note { font-weight: 500; color: var(--muted); font-size: 12px; }
+.co__sameday { display: flex; flex-direction: column; gap: 10px; padding: 12px 14px; border: 2px solid var(--ink); border-radius: 14px; background: var(--sage-soft); font-size: 14px; }
+.co__sameday p { margin: 0; }
+.zalo-btn { display: flex; align-items: center; gap: 12px; padding: 10px 14px; border: 2px solid var(--ink); border-radius: 14px; background: #0068ff; color: #fff; text-decoration: none; box-shadow: var(--shadow); transition: transform .15s, box-shadow .15s; }
+.zalo-btn:hover { transform: translate(-2px, -2px); box-shadow: var(--shadow-lg); }
+.zalo-btn__ico { flex: none; width: 44px; height: 44px; border-radius: 12px; background: #fff; color: #0068ff; display: grid; place-items: center; font-weight: 900; font-size: 13px; }
+.zalo-btn span:last-child { display: flex; flex-direction: column; line-height: 1.25; }
+.zalo-btn small { opacity: .85; font-size: 12px; }
 .btn[disabled] { opacity: .45; cursor: not-allowed; transform: none; box-shadow: none; }
 .link-btn { border: 0; background: none; text-decoration: underline; font-weight: 700; padding: 4px; }
 .link-arrow { font-weight: 700; text-decoration: none; border-bottom: 2px solid var(--ink); white-space: nowrap; }
@@ -134,6 +142,16 @@ button { cursor: pointer; }
   70% { opacity: 1; transform: translateY(-8px) rotate(3deg); }
   88%, 100% { opacity: 0; transform: translateY(-14px) scale(1.05) rotate(0deg); }
 }
+/* bảng size */
+.sizetable { margin-top: 20px; border: 2px solid var(--ink); border-radius: var(--radius); overflow: hidden; box-shadow: var(--shadow); background: var(--paper); }
+.sizetable__cap { margin: 0; padding: 12px 16px; background: var(--ink); color: var(--off); font-weight: 800; letter-spacing: .04em; }
+.sizetable table { width: 100%; border-collapse: collapse; text-align: center; font-size: 15px; font-variant-numeric: tabular-nums; }
+.sizetable th { background: var(--sage); padding: 10px 6px; border-bottom: 2px solid var(--ink); font-size: 14px; line-height: 1.2; }
+.sizetable th small { font-weight: 600; font-size: 11px; }
+.sizetable td { padding: 9px 6px; border-top: 1px solid var(--line); }
+.sizetable tbody tr:nth-child(even) { background: var(--sage-soft); }
+.sizetable tbody tr:hover { background: #d6e8be; }
+
 /* ===== Đặt mua + VietQR ===== */
 .co { position: fixed; inset: 0; z-index: 120; display: flex; align-items: flex-end; justify-content: center; }
 .co__backdrop { position: absolute; inset: 0; background: rgba(22,26,22,.55); }
