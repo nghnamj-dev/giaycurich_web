@@ -168,10 +168,12 @@ export function Checkout({ p, t, onClose }: { p: Product; t: Dict; onClose: () =
 
         {step === 3 && (
           <div className="co__body co__pay">
+            {/* Khung hổ của shop; mã QR động (có sẵn số tiền + nội dung) đặt vào miệng hổ */}
             <div className={`co__qr ${left === 0 ? "is-expired" : ""}`}>
               {/* eslint-disable-next-line @next/next/no-img-element */}
-              {qr && <img src={qr} alt="VietQR" width={280} height={280} />}
-              <span className="co__qrBrand">VietQR · napas 247</span>
+              <img className="co__qrFrame" src="/brand/qr-tiger.webp" alt="" width={900} height={1267} />
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              {qr && <img className="co__qrCode" src={qr} alt="VietQR" width={280} height={280} />}
             </div>
             {left > 0
               ? <p className="co__timer">{c.timer} <b>{mm}:{ss}</b></p>
