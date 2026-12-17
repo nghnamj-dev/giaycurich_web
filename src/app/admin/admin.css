@@ -86,3 +86,7 @@
 .adm-bar .adm-search { flex: 1 1 180px; width: 100%; }
 .adm input[type="file"] { max-width: 100%; font-size: 14px; }
 .adm-modal .adm-editor { max-width: calc(100vw - 20px); }
+.adm-kv { margin-top: 10px; overflow-x: auto; }
+.adm-kv table { font-size: 14px; min-width: 520px; }
+.adm-kv details { margin: 8px 0; font-size: 14px; }
+.adm-prod.is-hidden { border-style: dashed; }

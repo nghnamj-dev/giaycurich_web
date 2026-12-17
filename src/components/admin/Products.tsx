@@ -5,6 +5,7 @@ import { sb } from "@/lib/sb-browser";
 import { vnd } from "@/lib/format";
 import { sizeChart, euFromCm } from "@/data/size-chart";
 import { parseName, uploadImage } from "./images";
+import { parseKiotViet, type KvParse } from "./kiotviet";
 import type { Role } from "./AdminApp";
 
 type Row = {
@@ -63,9 +64,11 @@ export function Products({ role }: { role: Role }) {
         items.sort((a, b) => a.n - b.n);
         const urls: string[] = [];
         for (const it of items) { urls.push(await uploadImage(code, it.n, it.f)); setBulk([...log, `${code}: đã up ${urls.length}/${items.length} ảnh…`]); }
-        const { error } = await sb().from("products").update({ images: urls, cutout: null, updated_at: new Date().toISOString() }).eq("code", code);
+        const cur = list.find((p) => p.code === code)!;
+        const show = cur.status === "hidden" && cur.images.length === 0; // giày nhập từ KiotViet đang chờ ảnh → có ảnh thì tự lên web
+        const { error } = await sb().from("products").update({ images: urls, cutout: null, ...(show ? { status: "available" } : {}), updated_at: new Date().toISOString() }).eq("code", code);
         if (error) throw error;
-        log.push(`${code}: xong ${urls.length} ảnh ✓`);
+        log.push(`${code}: xong ${urls.length} ảnh ✓${show ? " · đã hiện lên web" : ""}`);
       } catch (e) { log.push(`${code}: lỗi ${(e as Error).message}`); }
       setBulk([...log]);
     }
@@ -97,6 +100,8 @@ export function Products({ role }: { role: Role }) {
         {bulk.length > 0 && <ul className="adm-log">{bulk.map((l, i) => <li key={i}>{l}</li>)}</ul>}
       </div>
 
+      <KvImport list={list} onDone={load} />
+
       {role === "owner" && samples > 0 && (
         <p className="adm-msg">Đang có {samples} đôi giày mẫu. <button className="adm-link adm-link--red" onClick={removeSamples}>Xóa hết giày mẫu</button></p>
       )}
@@ -110,7 +115,7 @@ export function Products({ role }: { role: Role }) {
               {/* eslint-disable-next-line @next/next/no-img-element */}
               <img src={p.images[0] || p.cutout || ""} alt="" loading="lazy" />
               <div>
-                <b>{p.code}</b> {p.is_sample && <span className="adm-tag">mẫu</span>} {locked && <span className="adm-tag adm-tag--warn">đang có người đặt</span>}
+                <b>{p.code}</b> {p.is_sample && <span className="adm-tag">mẫu</span>} {locked && <span className="adm-tag adm-tag--warn">đang có người đặt</span>} {p.status === "hidden" && p.images.length === 0 && <span className="adm-tag adm-tag--warn">chờ ảnh</span>}
                 <p>{p.name}</p>
                 <small>EU {p.size_eu} · {p.length_cm} cm · {vnd(p.price)} · {p.images.length} ảnh</small>
               </div>
@@ -154,7 +159,8 @@ function Editor({ row, isNew, role, codes, onClose, onSaved }: { row: Row; isNew
       setBusy("Đang lưu…");
       const data = {
         code, name: r.name.trim(), brand: r.brand.trim(), gender: r.gender, size_eu: r.size_eu, length_cm: r.length_cm,
-        price: r.price, condition_pct: r.condition_pct, images, cutout: files.length ? null : r.cutout, status: r.status,
+        price: r.price, condition_pct: r.condition_pct, images, cutout: files.length ? null : r.cutout,
+        status: r.status === "hidden" && row.status === "hidden" && row.images.length === 0 && images.length > 0 ? "available" : r.status,
         note_vi: r.note_vi?.trim() || null, note_en: r.note_en?.trim() || null, updated_at: new Date().toISOString(),
         sold_at: r.status === "sold" ? r.sold_at ?? new Date().toISOString() : null,
         ...(isNew ? { published_at: new Date().toISOString(), is_sample: false } : {}),
@@ -230,6 +236,72 @@ function Editor({ row, isNew, role, codes, onClose, onSaved }: { row: Row; isNew
           <button className="adm-btn" disabled={!!busy}>{busy || "Lưu"}</button>
         </footer>
       </form>
+    </div>
+  );
+}
+
+/** Nhập giày từ file sản phẩm KiotViet (.xlsx). Giày mới vào trạng thái "Ẩn" (chờ ảnh); up ảnh xong tự hiện lên web. */
+function KvImport({ list, onDone }: { list: Row[]; onDone: () => void }) {
+  const [res, setRes] = useState<KvParse | null>(null);
+  const [log, setLog] = useState("");
+  const [busy, setBusy] = useState(false);
+  const byCode = new Map(list.map((p) => [p.code, p]));
+
+  async function read(f: File | undefined) {
+    if (!f) return;
+    setLog(""); setRes(null);
+    try {
+      const { readSheet } = await import("read-excel-file/browser");
+      setRes(parseKiotViet((await readSheet(f)) as never));
+    } catch (e) { setLog(`Không đọc được file: ${(e as Error).message}`); }
+  }
+
+  async function run() {
+    if (!res) return;
+    setBusy(true);
+    let added = 0, updated = 0, sold = 0;
+    const errs: string[] = [];
+    const now = new Date().toISOString();
+    for (const it of res.items) {
+      const cur = byCode.get(it.code);
+      const base = { name: it.name, size_eu: it.sizeEU, length_cm: it.lengthCm, price: it.price, updated_at: now, ...(it.brand ? { brand: it.brand } : {}) };
+      const { error } = cur
+        ? await sb().from("products").update({ ...base, ...(it.stock === 0 && (cur.status === "available" || cur.status === "held") ? { status: "sold", sold_at: now, locked_until: null } : {}) }).eq("code", it.code)
+        : await sb().from("products").insert({ ...base, code: it.code, brand: it.brand, status: "hidden", published_at: now, is_sample: false });
+      if (error) errs.push(`${it.code}: ${error.message}`);
+      else if (cur) { updated++; if (it.stock === 0 && (cur.status === "available" || cur.status === "held")) sold++; }
+      else added++;
+    }
+    setLog(`Xong: thêm mới ${added} đôi (đang ẩn, chờ ảnh), cập nhật ${updated} đôi${sold ? `, chuyển ${sold} đôi sang Sold vì tồn kho = 0` : ""}.${errs.length ? ` Lỗi: ${errs.join("; ")}` : ""}`);
+    setRes(null); setBusy(false); onDone();
+  }
+
+  const fresh = res?.items.filter((i) => !byCode.has(i.code)).length ?? 0;
+  return (
+    <div className="adm-card adm-bulk">
+      <b>Nhập giày từ file KiotViet (.xlsx)</b>
+      <p>Dùng đúng file bạn up lên KiotViet. Web lấy <b>Mã hàng</b>, <b>Tên hàng</b> (số cuối tên là size EU, tự đổi ra cm), <b>Giá bán</b>, <b>Tồn kho</b> (0 = đã bán). Giày mới sẽ <b>ẩn</b> cho tới khi có ảnh.</p>
+      <input type="file" accept=".xlsx" onChange={(e) => { read(e.target.files?.[0]); e.target.value = ""; }} />
+      {res && (
+        <div className="adm-kv">
+          <p><b>{res.items.length}</b> đôi đọc được: {fresh} đôi mới, {res.items.length - fresh} đôi đã có (sẽ cập nhật tên, size, giá).</p>
+          {res.items.length > 0 && (
+            <table className="adm-table"><thead><tr><th>Mã</th><th>Tên</th><th>Size</th><th>Giá</th><th>Tồn</th></tr></thead>
+              <tbody>{res.items.map((i) => (
+                <tr key={i.code}><td>{i.code}{byCode.has(i.code) ? "" : " (mới)"}</td><td>{i.name}{i.brand ? ` · ${i.brand}` : ""}</td><td>EU {i.sizeEU} · {i.lengthCm} cm</td><td>{vnd(i.price)}</td><td>{i.stock}</td></tr>
+              ))}</tbody></table>
+          )}
+          {res.skipped.length > 0 && (
+            <details open={res.items.length === 0}><summary>Bỏ qua {res.skipped.length} dòng</summary>
+              <ul className="adm-log">{res.skipped.map((s) => <li key={s.row}>Dòng {s.row}: {s.reason}</li>)}</ul></details>
+          )}
+          <div className="adm-row">
+            <button className="adm-btn" onClick={run} disabled={busy || res.items.length === 0}>{busy ? "Đang nhập…" : `Nhập ${res.items.length} đôi`}</button>
+            <button className="adm-btn adm-btn--ghost" onClick={() => setRes(null)}>Hủy</button>
+          </div>
+        </div>
+      )}
+      {log && <p className="adm-msg">{log}</p>}
     </div>
   );
 }
