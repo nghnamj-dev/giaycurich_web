@@ -1,12 +1,19 @@
 "use client";
 import Link from "next/link";
 import { usePathname, useSearchParams } from "next/navigation";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Logo } from "./Logo";
 import type { Dict, Locale } from "@/lib/i18n";
 
 export function Header({ lang, t }: { lang: Locale; t: Dict }) {
   const [open, setOpen] = useState(false);
+  // bấm Esc để đóng menu
+  useEffect(() => {
+    if (!open) return;
+    const onKey = (e: KeyboardEvent) => { if (e.key === "Escape") setOpen(false); };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [open]);
   const links = [
     { href: `/${lang}#kho-giay`, label: t.nav.shop },
     { href: `/${lang}/order-nhat`, label: t.nav.japan },
@@ -24,11 +31,9 @@ export function Header({ lang, t }: { lang: Locale; t: Dict }) {
     <header className="header">
       <div className="container header__inner">
         <button className="burger" aria-label={t.nav.menu} aria-expanded={open} onClick={() => setOpen(!open)}>
-          <span /><span /><span />
+          <span className="burger__bars"><span /><span /><span /></span>
+          <span className="burger__label">{t.nav.menu}</span>
         </button>
-        <nav className="header__nav" aria-label="Chính">
-          {links.map((l) => <Link key={l.href} href={l.href}>{l.label}</Link>)}
-        </nav>
         <Link href={`/${lang}`} className="header__logo" aria-label="Giày Cũ Rích"><Logo /></Link>
         <div className="header__tools">
           <LangSwitch lang={lang} />
@@ -37,7 +42,8 @@ export function Header({ lang, t }: { lang: Locale; t: Dict }) {
       {open && (
         <div className="drawer">
           <nav className="container">
-            {[...links, ...extra].map((l) => <Link key={l.href} href={l.href} onClick={() => setOpen(false)}>{l.label}</Link>)}
+            {links.map((l) => <Link key={l.href} href={l.href} className="drawer__main" onClick={() => setOpen(false)}>{l.label}</Link>)}
+            {extra.map((l) => <Link key={l.href} href={l.href} onClick={() => setOpen(false)}>{l.label}</Link>)}
           </nav>
         </div>
       )}
