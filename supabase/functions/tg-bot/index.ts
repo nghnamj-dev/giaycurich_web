@@ -1,0 +1,62 @@
+// Supabase Edge Function "tg-bot": phần việc cần quyền cao của bot Telegram (ghi bảng tg_*, up ảnh, gắn ảnh vào giày).
+// Chỉ máy chủ web (Vercel) gọi được: phải gửi kèm mật khẩu bot (x-gcr-secret), đối chiếu với mã băm trong private.app_secrets.
+import { createClient } from "npm:@supabase/supabase-js@2.120.1";
+
+const sb = createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!, { auth: { persistSession: false } });
+const J = (o: unknown, status = 200) => new Response(JSON.stringify(o), { status, headers: { "content-type": "application/json" } });
+
+async function sha256(s: string) {
+  const b = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(s));
+  return [...new Uint8Array(b)].map((x) => x.toString(16).padStart(2, "0")).join("");
+}
+
+Deno.serve(async (req) => {
+  if (req.method !== "POST") return J({ error: "method" }, 405);
+  const secret = req.headers.get("x-gcr-secret") || "";
+  const { data: okSecret } = await sb.rpc("check_app_secret", { p_name: "gcr_bot", p_sha256: await sha256(secret) });
+  if (!secret || okSecret !== true) return J({ error: "forbidden" }, 403);
+
+  const b = await req.json();
+  switch (b.action) {
+    case "chat": { // ghi nhận nhóm, trả về đã được duyệt chưa
+      const { data: c } = await sb.from("tg_chats").select("approved").eq("chat_id", b.chat_id).maybeSingle();
+      await sb.from("tg_chats").upsert({ chat_id: b.chat_id, title: b.title, last_seen: new Date().toISOString(), ...(c ? {} : { approved: false }) });
+      return J({ approved: !!c?.approved, isNew: !c });
+    }
+    case "photo": {
+      const { error } = await sb.from("tg_photos").upsert({ chat_id: b.chat_id, from_id: b.from_id, message_id: b.message_id, file_id: b.file_id }, { onConflict: "chat_id,message_id,file_id", ignoreDuplicates: true });
+      return J({ ok: !error, error: error?.message });
+    }
+    case "product": {
+      const { data } = await sb.from("products").select("code, status, images").eq("code", b.code).maybeSingle();
+      return J({ product: data });
+    }
+    case "claim": { // giành ảnh chờ (60 phút) của người gửi cho mã này
+      const since = new Date(Date.now() - 60 * 60_000).toISOString();
+      let q = sb.from("tg_photos").update({ used_for: b.code }).eq("chat_id", b.chat_id).is("used_for", null).gte("created_at", since);
+      q = b.from_id == null ? q.is("from_id", null) : q.eq("from_id", b.from_id);
+      const { data, error } = await q.select("id, message_id, file_id");
+      return J({ photos: data ?? [], error: error?.message });
+    }
+    case "release": {
+      await sb.from("tg_photos").update({ used_for: null }).in("id", b.ids);
+      return J({ ok: true });
+    }
+    case "store": { // 1 ảnh webp (base64) → kho ảnh, trả link
+      const bytes = Uint8Array.from(atob(b.data), (c) => c.charCodeAt(0));
+      if (bytes.length > 5 * 1024 * 1024) return J({ error: "too_big" }, 400);
+      const path = `${b.code}/${b.n}-${b.stamp}.webp`;
+      const { error } = await sb.storage.from("products").upload(path, bytes, { contentType: "image/webp", cacheControl: "31536000" });
+      if (error) return J({ error: error.message }, 500);
+      return J({ url: sb.storage.from("products").getPublicUrl(path).data.publicUrl });
+    }
+    case "finish": { // gắn ảnh vào giày (thay ảnh cũ), giày đang ẩn chờ ảnh thì hiện lên
+      const { data: p } = await sb.from("products").select("status, images").eq("code", b.code).maybeSingle();
+      if (!p) return J({ error: "no_product" }, 404);
+      const show = p.status === "hidden" && (!p.images || p.images.length === 0);
+      const { error } = await sb.from("products").update({ images: b.urls, cutout: null, ...(show ? { status: "available" } : {}), updated_at: new Date().toISOString() }).eq("code", b.code);
+      return J({ ok: !error, error: error?.message, shown: show, hidden: p.status === "hidden" && !show });
+    }
+  }
+  return J({ error: "unknown_action" }, 400);
+});

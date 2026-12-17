@@ -6,7 +6,7 @@ export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
 function missing() {
-  return [!process.env.TELEGRAM_BOT_TOKEN && "TELEGRAM_BOT_TOKEN", !process.env.SUPABASE_SECRET_KEY && "SUPABASE_SECRET_KEY"].filter(Boolean) as string[];
+  return [!process.env.TELEGRAM_BOT_TOKEN && "TELEGRAM_BOT_TOKEN", !process.env.GCR_BOT_SECRET && "GCR_BOT_SECRET"].filter(Boolean) as string[];
 }
 
 export async function GET(req: Request) {
