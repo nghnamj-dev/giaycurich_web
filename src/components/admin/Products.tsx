@@ -1,5 +1,5 @@
 "use client";
-/** Quản lý giày: thêm / sửa, đổi trạng thái, up ảnh từng đôi hoặc up hàng loạt theo tên file GCR12_1.jpg. */
+/** Quản lý giày: thêm / sửa, đổi trạng thái, up ảnh từng đôi hoặc up hàng loạt theo tên file <mã hàng>_1.jpg (vd. HH000026_1.jpg). */
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { sb } from "@/lib/sb-browser";
 import { vnd } from "@/lib/format";
@@ -34,7 +34,13 @@ export function Products({ role }: { role: Role }) {
   // eslint-disable-next-line react-hooks/set-state-in-effect -- tải dữ liệu từ máy chủ (bất đồng bộ)
   useEffect(() => { load(); }, [load]);
 
-  const nextCode = useMemo(() => `GCR${Math.max(0, ...list.map((p) => Number(p.code.slice(3)) || 0)) + 1}`, [list]);
+  // gợi ý mã kế tiếp theo mã thật mới nhất (vd. HH000027 sau HH000026); sửa lại cho trùng KiotViet nếu cần
+  const nextCode = useMemo(() => {
+    const real = list.filter((p) => !p.is_sample).map((p) => p.code.match(/^(.*?)(\d+)$/)).filter(Boolean) as RegExpMatchArray[];
+    if (!real.length) return "";
+    const last = real.reduce((a, b) => (Number(b[2]) > Number(a[2]) ? b : a));
+    return last[1] + String(Number(last[2]) + 1).padStart(last[2].length, "0");
+  }, [list]);
   const shown = list.filter((p) => !q || `${p.code} ${p.name} ${p.brand}`.toLowerCase().includes(q.toLowerCase()));
   const samples = list.filter((p) => p.is_sample).length;
 
@@ -46,7 +52,7 @@ export function Products({ role }: { role: Role }) {
     if (error) setMsg(error.message); else load();
   }
 
-  /** Up hàng loạt: chọn nhiều ảnh tên GCR12_1.jpg, GCR12_2.jpg… web tự gắn vào đúng đôi (thay toàn bộ ảnh cũ của đôi đó). */
+  /** Up hàng loạt: chọn nhiều ảnh tên HH000026_1.jpg, HH000026_2.jpg… web tự gắn vào đúng đôi (thay toàn bộ ảnh cũ của đôi đó). */
   async function bulkUpload(files: FileList | null) {
     if (!files?.length) return;
     const groups = new Map<string, { n: number; f: File }[]>();
@@ -56,7 +62,7 @@ export function Products({ role }: { role: Role }) {
       if (!k) { bad.push(f.name); continue; }
       groups.set(k.code, [...(groups.get(k.code) ?? []), { n: k.n, f }]);
     }
-    const log: string[] = bad.length ? [`Bỏ qua (tên không đúng dạng GCR12_1): ${bad.join(", ")}`] : [];
+    const log: string[] = bad.length ? [`Bỏ qua (tên không đúng dạng MãHàng_1, vd. HH000026_1): ${bad.join(", ")}`] : [];
     setBulk([...log, "Đang up…"]);
     for (const [code, items] of groups) {
       if (!list.some((p) => p.code === code)) { log.push(`${code}: chưa có đôi này, thêm thông tin giày trước rồi up lại`); continue; }
@@ -95,7 +101,7 @@ export function Products({ role }: { role: Role }) {
 
       <div className="adm-card adm-bulk">
         <b>Up ảnh hàng loạt</b>
-        <p>Đặt tên ảnh theo mã giày: <code>GCR12_1.jpg</code>, <code>GCR12_2.jpg</code>… (ảnh _1 là ảnh bìa). Chọn nhiều ảnh của nhiều đôi cùng lúc, web tự nén và gắn đúng đôi. Ảnh mới sẽ <b>thay</b> ảnh cũ của đôi đó.</p>
+        <p>Đặt tên ảnh theo mã hàng KiotViet: <code>HH000026_1.jpg</code>, <code>HH000026_2.jpg</code>… (ảnh _1 là ảnh bìa). Chọn nhiều ảnh của nhiều đôi cùng lúc, web tự nén và gắn đúng đôi. Ảnh mới sẽ <b>thay</b> ảnh cũ của đôi đó.</p>
         <input type="file" accept="image/*" multiple onChange={(e) => { bulkUpload(e.target.files); e.target.value = ""; }} />
         {bulk.length > 0 && <ul className="adm-log">{bulk.map((l, i) => <li key={i}>{l}</li>)}</ul>}
       </div>
@@ -144,7 +150,7 @@ function Editor({ row, isNew, role, codes, onClose, onSaved }: { row: Row; isNew
     e.preventDefault();
     setErr("");
     const code = r.code.trim().toUpperCase();
-    if (!/^GCR\d+$/.test(code)) return setErr("Mã giày phải dạng GCR + số, vd. GCR21 (trùng mã KiotViet).");
+    if (!/^[A-Z0-9][A-Z0-9._-]{0,39}$/.test(code)) return setErr("Nhập mã hàng giống hệt KiotViet, vd. HH000026 (chỉ chữ, số, dấu . _ -).");
     if (isNew && codes.includes(code)) return setErr(`Mã ${code} đã có.`);
     if (!r.name.trim()) return setErr("Nhập tên giày.");
     if (!(r.price > 0)) return setErr("Nhập giá bán.");
@@ -187,7 +193,7 @@ function Editor({ row, isNew, role, codes, onClose, onSaved }: { row: Row; isNew
       <form className="adm-card adm-editor" onSubmit={save}>
         <header><h3>{isNew ? "Thêm giày" : `Sửa ${row.code}`}</h3><button type="button" className="adm-x" onClick={onClose}>×</button></header>
         <div className="adm-grid">
-          <label>Mã giày (trùng KiotViet)<input value={r.code} onChange={(e) => set("code", e.target.value.toUpperCase())} disabled={!isNew} /></label>
+          <label>Mã hàng (giống KiotViet)<input value={r.code} placeholder="HH000026" onChange={(e) => set("code", e.target.value.toUpperCase())} disabled={!isNew} /></label>
           <label>Hãng<input value={r.brand} onChange={(e) => set("brand", e.target.value)} placeholder="Onitsuka Tiger" /></label>
           <label className="wide">Tên giày<input value={r.name} onChange={(e) => set("name", e.target.value)} placeholder="Onitsuka Tiger Mexico 66 Yellow" /></label>
           <label>Chiều dài (cm, theo bảng size)
@@ -280,7 +286,7 @@ function KvImport({ list, onDone }: { list: Row[]; onDone: () => void }) {
   return (
     <div className="adm-card adm-bulk">
       <b>Nhập giày từ file KiotViet (.xlsx)</b>
-      <p>Dùng đúng file bạn up lên KiotViet. Web lấy <b>Mã hàng</b>, <b>Tên hàng</b> (số cuối tên là size EU, tự đổi ra cm), <b>Giá bán</b>, <b>Tồn kho</b> (0 = đã bán). Giày mới sẽ <b>ẩn</b> cho tới khi có ảnh.</p>
+      <p>Dùng đúng file bạn up lên KiotViet. Web lấy <b>Mã hàng</b> (giữ nguyên mã KiotViet, vd. HH000026), <b>Tên hàng</b> (số cuối tên là size EU, tự đổi ra cm), <b>Giá bán</b>, <b>Tồn kho</b> (0 = đã bán). Giày mới sẽ <b>ẩn</b> cho tới khi có ảnh.</p>
       <input type="file" accept=".xlsx" onChange={(e) => { read(e.target.files?.[0]); e.target.value = ""; }} />
       {res && (
         <div className="adm-kv">

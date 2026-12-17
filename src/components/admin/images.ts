@@ -22,8 +22,10 @@ export async function uploadImage(code: string, n: number, file: File): Promise<
   return publicImageUrl(path);
 }
 
-/** "GCR12_3.jpg" → { code: "GCR12", n: 3 }. Chấp nhận GCR12_3, gcr12-3, GCR12 (3). */
+/** Tên ảnh = mã hàng KiotViet + _ + số thứ tự. "HH000026_3.jpg" → { code: "HH000026", n: 3 }.
+ *  Chấp nhận HH000026_3, GCR12-3, GCR12 (3). Số thứ tự 1–2 chữ số ở cuối tên. */
 export function parseName(name: string): { code: string; n: number } | null {
-  const m = name.match(/^(gcr\d+)\s*[_\-\s(]\s*(\d+)/i);
+  const base = name.replace(/\.[a-z0-9]+$/i, "").trim();
+  const m = base.match(/^([A-Za-z0-9][A-Za-z0-9._-]*?)\s*[_\-\s(]\s*(\d{1,2})\)?$/);
   return m ? { code: m[1].toUpperCase(), n: Number(m[2]) } : null;
 }

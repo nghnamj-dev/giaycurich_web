@@ -47,7 +47,7 @@ export function parseKiotViet(rows: Cell[][]): KvParse {
     const code = String(r[cCode] ?? "").trim().toUpperCase();
     const rawName = String(r[cName] ?? "").trim();
     if (!code && !rawName) return; // dòng trống
-    if (!/^GCR\d+$/.test(code)) return skipped.push({ row, reason: `Mã "${code || "(trống)"}" không phải dạng GCR + số` });
+    if (!/^[A-Z0-9][A-Z0-9._-]{0,39}$/.test(code)) return skipped.push({ row, reason: `Mã hàng "${code || "(trống)"}" trống hoặc có ký tự lạ` });
     if (seen.has(code)) return skipped.push({ row, reason: `${code} bị trùng trong file` });
     const { base, size } = splitSize(rawName);
     if (size == null) return skipped.push({ row, reason: `${code}: tên "${rawName}" không có size ở cuối` });
