@@ -1,8 +1,10 @@
 /**
  * LỚP DỮ LIỆU — mọi trang lấy giày qua các hàm ở đây.
- * Giai đoạn 1: đọc dữ liệu mẫu. Giai đoạn 2: đổi ruột sang Supabase, giao diện không phải sửa.
+ * Giày đọc từ Supabase (bảng products). Chỉ khi chạy thử trên máy không vào được mạng
+ * (không phải trên Vercel) mới dùng tạm dữ liệu mẫu.
  */
 import { sampleProducts } from "@/data/sample-products";
+import { sbSelect } from "@/lib/supabase";
 import { sampleJapan } from "@/data/sample-japan";
 import { site } from "@/config/site";
 import { daysAgo } from "@/lib/format";
@@ -14,12 +16,41 @@ export function isVisible(p: Product, now = Date.now()) {
   return !p.soldAt || daysAgo(p.soldAt, now) <= site.soldHideAfterDays;
 }
 
+type Row = {
+  code: string; name: string; brand: string; gender: Product["gender"]; size_eu: number; length_cm: number;
+  price: number; condition_pct: number; images: string[]; cutout: string | null; status: string;
+  locked_until: string | null; sold_at: string | null; published_at: string; note_vi: string | null; note_en: string | null;
+};
+
+function fromRow(r: Row, now = Date.now()): Product {
+  const locked = r.status === "available" && !!r.locked_until && new Date(r.locked_until).getTime() > now;
+  return {
+    code: r.code, name: r.name, brand: r.brand, gender: r.gender,
+    sizeEU: Number(r.size_eu), lengthCm: Number(r.length_cm), price: r.price, conditionPct: r.condition_pct,
+    images: r.images?.length ? r.images : [], cutout: r.cutout ?? undefined,
+    status: (locked ? "locked" : r.status) as Product["status"],
+    soldAt: r.sold_at, publishedAt: r.published_at,
+    note: r.note_vi || r.note_en ? { vi: r.note_vi ?? undefined, en: r.note_en ?? undefined } : null,
+  };
+}
+
+async function loadAll(): Promise<Product[]> {
+  try {
+    const rows = await sbSelect<Row>("products", "select=*&order=published_at.desc");
+    return rows.map((r) => fromRow(r));
+  } catch (e) {
+    if (process.env.VERCEL) throw e; // trên web thật: báo lỗi chứ không hiện giày mẫu
+    console.warn("[data] Không kết nối được Supabase, dùng dữ liệu mẫu:", (e as Error).message);
+    return sampleProducts;
+  }
+}
+
 export async function getProducts(): Promise<Product[]> {
-  return sampleProducts.filter((p) => isVisible(p));
+  return (await loadAll()).filter((p) => isVisible(p));
 }
 
 export async function getProduct(code: string): Promise<Product | null> {
-  const p = sampleProducts.find((x) => x.code.toLowerCase() === code.toLowerCase());
+  const p = (await loadAll()).find((x) => x.code.toLowerCase() === code.toLowerCase());
   return p && isVisible(p) ? p : null;
 }
 

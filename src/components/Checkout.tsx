@@ -1,7 +1,7 @@
 "use client";
 /**
  * Đặt mua 1 đôi: (1) điền thông tin → (2) xác nhận → (3) mã VietQR có sẵn số tiền + mã giày, giữ giày 5 phút.
- * Giai đoạn sau: bước 3 sẽ gọi máy chủ để lưu đơn và khóa giày thật (Supabase), rồi SePay tự xác nhận tiền.
+ * Bấm xác nhận → lưu đơn vào Supabase (hàm place_order) và khóa giày 5 phút. Sau này SePay tự xác nhận tiền.
  */
 import { useEffect, useState } from "react";
 import QRCode from "qrcode";
@@ -12,6 +12,9 @@ import { site, zaloUrl } from "@/config/site";
 import { payment } from "@/config/payment";
 import { provinces } from "@/data/provinces";
 import { vietQrPayload } from "@/lib/vietqr";
+import { sbRpc } from "@/lib/supabase";
+
+type Placed = { order_no: string; amount: number; transfer_content: string; locked_until: string };
 
 type Delivery = "ship" | "pickup" | "sameday";
 type Pay = "deposit" | "full";
@@ -30,6 +33,8 @@ export function Checkout({ p, t, onClose }: { p: Product; t: Dict; onClose: () =
   const [qr, setQr] = useState("");
   const [deadline, setDeadline] = useState(0);
   const [now, setNow] = useState(0);
+  const [order, setOrder] = useState<Placed | null>(null);
+  const [busy, setBusy] = useState(false);
 
   const set = <K extends keyof Form>(k: K, v: Form[K]) => setF((x) => ({ ...x, [k]: v }));
   const needAddr = f.delivery !== "pickup";
@@ -38,7 +43,7 @@ export function Checkout({ p, t, onClose }: { p: Product; t: Dict; onClose: () =
   const fee = f.delivery === "ship" ? site.shippingFee : 0;
   const total = p.price + fee;
   const payNow = pay === "deposit" ? Math.min(site.deposit, total) : total;
-  const content = `${p.code}`;
+  const content = order?.transfer_content ?? p.code;
 
   // khóa cuộn trang phía sau + phím Esc để đóng
   useEffect(() => {
@@ -64,13 +69,43 @@ export function Checkout({ p, t, onClose }: { p: Product; t: Dict; onClose: () =
     return "";
   }
 
-  async function makeQr() {
-    const payload = vietQrPayload({ bin: payment.bin, account: payment.account, service: payment.service, amount: payNow, content });
+  const errText = (m: string) =>
+    m === "locked" ? c.errLocked : m === "not_available" ? c.errSold : m === "too_many_orders" ? c.errMany
+    : m === "invalid_phone" ? c.errPhone : m === "invalid_name" ? c.errName : m === "invalid_address" ? c.errAddr
+    : m === "invalid_pickup_date" ? c.errDate : c.errServer;
+
+  async function showQr(o: Placed) {
+    const payload = vietQrPayload({ bin: payment.bin, account: payment.account, service: payment.service, amount: o.amount, content: o.transfer_content });
     setQr(await QRCode.toDataURL(payload, { width: 560, margin: 1, errorCorrectionLevel: "M" }));
     const t0 = Date.now();
     setNow(t0);
     setDeadline(t0 + payment.lockMinutes * 60_000);
     setStep(3);
+  }
+
+  /** Lưu đơn + khóa giày (lần đầu), hoặc giữ thêm 5 phút cho đơn cũ (khi hết giờ). */
+  async function makeQr() {
+    if (busy) return;
+    setBusy(true); setErr("");
+    try {
+      if (order) {
+        await sbRpc<string>("renew_order_lock", { p_order_no: order.order_no, p_phone: f.phone });
+        await showQr(order);
+      } else {
+        const rows = await sbRpc<Placed[]>("place_order", {
+          p_code: p.code, p_name: f.name, p_phone: f.phone, p_delivery: f.delivery,
+          p_province: needAddr ? f.province : null, p_ward: needAddr ? f.ward : null, p_street: needAddr ? f.street : null,
+          p_pickup_date: f.delivery === "pickup" ? f.pickupDate : null, p_note: f.note || null, p_pay_type: pay,
+        });
+        const o = rows[0];
+        setOrder(o);
+        await showQr(o);
+      }
+    } catch (e) {
+      setErr(errText((e as Error).message));
+    } finally {
+      setBusy(false);
+    }
   }
 
   const left = Math.max(0, deadline - now);
@@ -161,8 +196,10 @@ export function Checkout({ p, t, onClose }: { p: Product; t: Dict; onClose: () =
             </dl>
             <div className="co__row">
               <button className="btn btn--ghost" onClick={() => setStep(1)}>{c.back}</button>
-              <button className="btn btn--dark" onClick={makeQr}>{c.confirm}</button>
+              <button className="btn btn--dark" onClick={makeQr} disabled={busy}>{busy ? c.sending : c.confirm}</button>
             </div>
+            {err && <p className="co__err" role="alert">{err}</p>}
+            {err && <ZaloBtn href={zalo} c={c} />}
           </div>
         )}
 
@@ -177,9 +214,11 @@ export function Checkout({ p, t, onClose }: { p: Product; t: Dict; onClose: () =
             </div>
             {left > 0
               ? <p className="co__timer">{c.timer} <b>{mm}:{ss}</b></p>
-              : <p className="co__err">{c.expired} <button className="link-btn" onClick={makeQr}>{c.renew}</button></p>}
+              : <p className="co__err">{c.expired} <button className="link-btn" onClick={makeQr} disabled={busy}>{c.renew}</button></p>}
+            {err && <p className="co__err" role="alert">{err}</p>}
             <dl className="co__money">
-              <dt>{c.amount}</dt><dd className="big">{vnd(payNow)}</dd>
+              <dt>{c.orderNo}</dt><dd><b>{order?.order_no}</b></dd>
+              <dt>{c.amount}</dt><dd className="big">{vnd(order?.amount ?? payNow)}</dd>
               <dt>{c.content}</dt><dd><code>{content}</code></dd>
               <dt>{c.bank}</dt><dd>{payment.bankName}</dd>
               <dt>{c.holder}</dt><dd>{payment.accountName || c.notSet}</dd>
@@ -195,7 +234,7 @@ export function Checkout({ p, t, onClose }: { p: Product; t: Dict; onClose: () =
             <p className="co__check">✓</p>
             <p>{c.thanks}</p>
             {f.delivery === "sameday" && <ZaloBtn href={zalo} c={c} />}
-            <p className="co__muted">{c.previewNote}</p>
+            {order && <p className="co__muted">{c.previewNote}<b>{order.order_no}</b></p>}
             <button className="btn btn--dark btn--block" onClick={onClose}>{c.close}</button>
           </div>
         )}
