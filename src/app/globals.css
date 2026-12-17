@@ -190,9 +190,13 @@ button { cursor: pointer; }
 .co__money code { font-size: 16px; background: var(--sage-soft); border: 1.5px solid var(--ink); border-radius: 6px; padding: 1px 8px; }
 .co__pay { align-items: stretch; }
 .co__qr { position: relative; align-self: center; width: min(300px, 100%); filter: drop-shadow(4px 6px 0 rgba(0,0,0,.18)); }
-.co__qrFrame { width: 100%; height: auto; display: block; }
-.co__qrCode { position: absolute; left: 29.4%; top: 43.8%; width: 41.2%; height: auto; image-rendering: pixelated; }
-.co__qr.is-expired .co__qrCode { opacity: .15; filter: blur(2px); }
+.co__qr { border-radius: 14px; overflow: hidden; }
+.co__qrFrame { width: 100%; height: auto; display: block; background: #e9eae8; }
+.co__qrStill { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; transition: opacity .15s; }
+.co__qrCode { position: absolute; left: 28.6%; top: 42.8%; width: 42.7%; height: auto; image-rendering: pixelated; opacity: 0; transform: scale(.85); transition: opacity .3s, transform .3s; }
+.co__qr.is-open .co__qrStill { opacity: 1; }
+.co__qr.is-open .co__qrCode { opacity: 1; transform: none; }
+.co__qr.is-open.is-expired .co__qrCode { opacity: .15; filter: blur(2px); }
 .co__timer { text-align: center; margin: 0; font-weight: 600; }
 .co__timer b { font-size: 22px; font-variant-numeric: tabular-nums; background: var(--ink); color: var(--sage); border-radius: 8px; padding: 0 8px; margin-left: 4px; }
 .co__hint { font-size: 13px; color: var(--muted); margin: 0; }

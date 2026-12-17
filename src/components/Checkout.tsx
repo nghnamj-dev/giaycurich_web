@@ -13,6 +13,7 @@ import { payment } from "@/config/payment";
 import { provinces } from "@/data/provinces";
 import { vietQrPayload } from "@/lib/vietqr";
 import { sbRpc } from "@/lib/supabase";
+import { TigerQr } from "./TigerQr";
 
 type Placed = { order_no: string; amount: number; transfer_content: string; locked_until: string };
 
@@ -206,12 +207,7 @@ export function Checkout({ p, t, onClose }: { p: Product; t: Dict; onClose: () =
         {step === 3 && (
           <div className="co__body co__pay">
             {/* Khung hổ của shop; mã QR động (có sẵn số tiền + nội dung) đặt vào miệng hổ */}
-            <div className={`co__qr ${left === 0 ? "is-expired" : ""}`}>
-              {/* eslint-disable-next-line @next/next/no-img-element */}
-              <img className="co__qrFrame" src="/brand/qr-tiger.webp" alt="" width={900} height={1267} />
-              {/* eslint-disable-next-line @next/next/no-img-element */}
-              {qr && <img className="co__qrCode" src={qr} alt="VietQR" width={280} height={280} />}
-            </div>
+            <TigerQr qr={qr} expired={left === 0} />
             {left > 0
               ? <p className="co__timer">{c.timer} <b>{mm}:{ss}</b></p>
               : <p className="co__err">{c.expired} <button className="link-btn" onClick={makeQr} disabled={busy}>{c.renew}</button></p>}
