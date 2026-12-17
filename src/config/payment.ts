@@ -9,6 +9,6 @@ export const payment = {
   bin: "970436",
   account: "MBFFE2FBF3B99E64VCB", // mã tài khoản trên QR in sẵn
   service: "QRIBFTTA",
-  accountName: "", // TODO: tên chủ tài khoản
+  accountName: "HKD GIÀY CŨ RÍCH",
   lockMinutes: 5,
 };
