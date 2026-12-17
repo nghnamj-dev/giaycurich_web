@@ -4,7 +4,14 @@ import { useEffect, useState } from "react";
 
 const ANIM = "/brand/qr-tiger.webp"; // ảnh động nền trong suốt, chạy 1 lần (~0.95s)
 const OPEN = "/brand/qr-tiger-open.webp"; // khung cuối: miệng đã há
+const CLOSED = "/brand/qr-tiger-closed.webp"; // nhẹ, hiện ngay trong lúc chờ tải ảnh động
 const ANIM_MS = 950;
+
+// Gọi sớm (lúc mở form mua) để ảnh động có sẵn khi tới bước QR
+export function preloadTiger() {
+  fetch(ANIM).catch(() => {});
+  fetch(OPEN).catch(() => {});
+}
 
 // Hổ há miệng (đã xóa mã QR tĩnh của shop) → há xong thì hiện mã QR động
 // (đúng số tiền + nội dung đơn) vào giữa miệng.
@@ -28,14 +35,14 @@ export function TigerQr({ qr, expired }: { qr: string; expired: boolean }) {
         t = setTimeout(() => setOpen(true), ANIM_MS);
       })
       .catch(finish);
-    const safety = setTimeout(finish, 4000);
+    const safety = setTimeout(finish, 6000);
     return () => { done = true; clearTimeout(t); clearTimeout(safety); if (url) URL.revokeObjectURL(url); };
   }, []);
 
   return (
     <div className={`co__qr ${open ? "is-open" : ""} ${expired ? "is-expired" : ""}`}>
       {/* eslint-disable-next-line @next/next/no-img-element */}
-      <img className="co__qrFrame" src={src || undefined} alt="" width={540} height={760} />
+      <img className="co__qrFrame" src={src || CLOSED} alt="" width={540} height={760} />
       {/* eslint-disable-next-line @next/next/no-img-element */}
       {qr && <img className="co__qrCode" src={qr} alt="VietQR" width={280} height={280} />}
     </div>

@@ -13,7 +13,7 @@ import { payment } from "@/config/payment";
 import { provinces } from "@/data/provinces";
 import { vietQrPayload } from "@/lib/vietqr";
 import { sbRpc } from "@/lib/supabase";
-import { TigerQr } from "./TigerQr";
+import { TigerQr, preloadTiger } from "./TigerQr";
 
 type Placed = { order_no: string; amount: number; transfer_content: string; locked_until: string };
 
@@ -45,6 +45,8 @@ export function Checkout({ p, t, onClose }: { p: Product; t: Dict; onClose: () =
   const total = p.price + fee;
   const payNow = pay === "deposit" ? Math.min(site.deposit, total) : total;
   const content = order?.transfer_content ?? p.code;
+
+  useEffect(() => { preloadTiger(); }, []);
 
   // khóa cuộn trang phía sau + phím Esc để đóng
   useEffect(() => {
