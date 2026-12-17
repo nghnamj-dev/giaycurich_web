@@ -1,0 +1,80 @@
+"use client";
+/** Chủ shop: kết nối bot Telegram với web và cho phép nhóm nào được up ảnh. */
+import { useCallback, useEffect, useState } from "react";
+import { sb } from "@/lib/sb-browser";
+
+type Chat = { chat_id: number; title: string | null; approved: boolean; last_seen: string };
+type Status = { missing?: string[]; bot?: string; connected?: boolean; url?: string; lastError?: string | null; error?: string };
+
+async function call(method: "GET" | "POST") {
+  const { data } = await sb().auth.getSession();
+  const res = await fetch("/api/telegram/setup", { method, headers: { Authorization: `Bearer ${data.session?.access_token ?? ""}` } });
+  return (await res.json()) as Status;
+}
+
+export function Telegram() {
+  const [st, setSt] = useState<Status | null>(null);
+  const [chats, setChats] = useState<Chat[]>([]);
+  const [busy, setBusy] = useState(false);
+
+  const load = useCallback(async () => {
+    setSt(await call("GET").catch((e) => ({ error: String(e) })));
+    const { data } = await sb().from("tg_chats").select("*").order("last_seen", { ascending: false });
+    setChats((data as Chat[]) ?? []);
+  }, []);
+  // eslint-disable-next-line react-hooks/set-state-in-effect -- tải dữ liệu từ máy chủ (bất đồng bộ)
+  useEffect(() => { load(); }, [load]);
+
+  async function connect() { setBusy(true); setSt(await call("POST")); setBusy(false); load(); }
+  async function approve(c: Chat, approved: boolean) { await sb().from("tg_chats").update({ approved }).eq("chat_id", c.chat_id); load(); }
+  async function remove(c: Chat) { if (confirm(`Xóa "${c.title}" khỏi danh sách?`)) { await sb().from("tg_chats").delete().eq("chat_id", c.chat_id); load(); } }
+
+  return (
+    <section>
+      <div className="adm-bar"><h2>Bot Telegram</h2><button className="adm-btn adm-btn--ghost" onClick={load}>Tải lại</button></div>
+
+      <div className="adm-card">
+        <b>1. Kết nối bot với web</b>
+        {!st ? <p>Đang kiểm tra…</p>
+          : st.missing?.length ? (
+            <div className="adm-msg adm-msg--err">
+              <p>Web chưa có khóa: <b>{st.missing.join(", ")}</b>.</p>
+              <p>Vào Vercel → dự án giaycurich-web → Settings → Environment Variables, thêm khóa đó, rồi bấm Redeploy. Không dán khóa vào chat.</p>
+            </div>
+          ) : st.error ? <p className="adm-msg adm-msg--err">Lỗi: {st.error}</p>
+          : (
+            <p>Bot <b>@{st.bot}</b>: {st.connected ? "✅ đã kết nối với web" : "chưa kết nối"}{st.lastError ? ` · lỗi gần nhất: ${st.lastError}` : ""}</p>
+          )}
+        {!st?.missing?.length && <button className="adm-btn" onClick={connect} disabled={busy}>{busy ? "Đang kết nối…" : st?.connected ? "Kết nối lại" : "Kết nối bot"}</button>}
+      </div>
+
+      <div className="adm-card">
+        <b>2. Cho phép nhóm</b>
+        <p className="adm-note">Thêm bot vào nhóm Telegram của shop và nhắn 1 tin bất kỳ trong nhóm. Nhóm sẽ hiện ở đây, bấm <b>Cho phép</b>. Nhóm lạ (người ngoài tự thêm bot vào) sẽ không up được ảnh.</p>
+        {chats.length === 0 ? <p className="adm-empty">Chưa có nhóm nào nhắn cho bot.</p> : (
+          <table className="adm-table"><tbody>
+            {chats.map((c) => (
+              <tr key={c.chat_id}>
+                <td>{c.title}<br /><small className="adm-note">{c.approved ? "✅ được up ảnh" : "⛔ chưa cho phép"}</small></td>
+                <td>{c.approved
+                  ? <button className="adm-btn adm-btn--ghost" onClick={() => approve(c, false)}>Chặn</button>
+                  : <button className="adm-btn" onClick={() => approve(c, true)}>Cho phép</button>}</td>
+                <td><button className="adm-link adm-link--red" onClick={() => remove(c)}>Xóa</button></td>
+              </tr>
+            ))}
+          </tbody></table>
+        )}
+      </div>
+
+      <div className="adm-card">
+        <b>3. Cách nhân viên gửi ảnh</b>
+        <ol className="adm-note">
+          <li>Gửi 6–7 ảnh của <b>1 đôi</b> vào nhóm (ảnh bìa có khung gửi đầu tiên).</li>
+          <li>Nhắn <b>mã hàng KiotViet</b> ngay sau đó, vd. <code>HH000026</code> (hoặc ghi mã ở chú thích ảnh).</li>
+          <li>Bot trả lời ✅ kèm link khi ảnh đã lên web. Gửi lại ảnh + mã = thay ảnh cũ.</li>
+          <li>Đôi đó phải có sẵn trên web (nhập file KiotViet trước).</li>
+        </ol>
+      </div>
+    </section>
+  );
+}

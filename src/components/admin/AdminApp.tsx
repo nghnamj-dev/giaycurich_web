@@ -12,9 +12,10 @@ import { sb } from "@/lib/sb-browser";
 import { Orders } from "./Orders";
 import { Products } from "./Products";
 import { Staff } from "./Staff";
+import { Telegram } from "./Telegram";
 
 export type Role = "owner" | "staff";
-type Tab = "orders" | "products" | "staff";
+type Tab = "orders" | "products" | "staff" | "telegram";
 
 export function AdminApp() {
   const [session, setSession] = useState<Session | null>(null);
@@ -48,6 +49,7 @@ export function AdminApp() {
             <button className={tab === "orders" ? "is-on" : ""} onClick={() => setTab("orders")}>Đơn hàng</button>
             <button className={tab === "products" ? "is-on" : ""} onClick={() => setTab("products")}>Giày</button>
             {role === "owner" && <button className={tab === "staff" ? "is-on" : ""} onClick={() => setTab("staff")}>Nhân viên</button>}
+            {role === "owner" && <button className={tab === "telegram" ? "is-on" : ""} onClick={() => setTab("telegram")}>Telegram</button>}
           </nav>
         )}
         <div className="adm-me">
@@ -65,7 +67,7 @@ export function AdminApp() {
           </div>
         ) : tab === "orders" ? <Orders role={role} />
           : tab === "products" ? <Products role={role} />
-          : <Staff />}
+          : tab === "staff" ? <Staff /> : <Telegram />}
       </main>
     </div>
   );

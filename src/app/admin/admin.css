@@ -98,3 +98,5 @@
 @media (min-width: 760px) { .adm-prod__act { grid-column: auto; } }
 .adm-tools { margin-bottom: 12px; }
 .adm-tools > summary { cursor: pointer; font-weight: 700; padding: 8px 0; color: var(--sage-dark); }
+.adm-tabs { flex-wrap: wrap; }
+.adm-card ol { padding-left: 20px; line-height: 1.6; }
