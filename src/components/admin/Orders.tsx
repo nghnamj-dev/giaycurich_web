@@ -1,0 +1,145 @@
+"use client";
+/** Danh sách đơn: xem đủ thông tin, Copy để lên đơn KiotViet, đổi trạng thái (giày tự đổi theo). */
+import { useCallback, useEffect, useMemo, useState } from "react";
+import { sb } from "@/lib/sb-browser";
+import { vnd } from "@/lib/format";
+import type { Role } from "./AdminApp";
+
+export type Order = {
+  id: string; order_no: string; product_code: string; product_name: string; size_eu: number; price: number;
+  customer_name: string; phone: string; delivery: "ship" | "pickup" | "sameday";
+  province: string | null; ward: string | null; street: string | null; pickup_date: string | null; note: string | null;
+  pay_type: "deposit" | "full"; amount: number; shipping_fee: number; transfer_content: string;
+  status: Status; admin_note: string | null; created_at: string;
+};
+type Status = "pending" | "paid" | "holding" | "done" | "cancelled";
+
+export const STATUS: Record<Status, { label: string; hint: string }> = {
+  pending: { label: "Chờ chuyển khoản", hint: "Khách vừa đặt, chưa kiểm tra tiền" },
+  paid: { label: "Đã nhận tiền · chờ giao", hint: "Giày chuyển sang Sold" },
+  holding: { label: "Đang giữ giày", hint: "Khách tới shop lấy, giày hiện \"Đang được giữ\"" },
+  done: { label: "Hoàn tất", hint: "Khách đã nhận giày" },
+  cancelled: { label: "Hủy", hint: "Giày mở bán lại" },
+};
+const DELIVERY = { ship: "Giao tận nơi (25k)", pickup: "Lấy tại shop", sameday: "Giao trong ngày" };
+const FILTERS: { k: "open" | "overdue" | Status | "all"; label: string }[] = [
+  { k: "open", label: "Cần xử lý" }, { k: "overdue", label: "Giữ quá hạn" }, { k: "pending", label: "Chờ CK" },
+  { k: "paid", label: "Chờ giao" }, { k: "holding", label: "Đang giữ" }, { k: "done", label: "Hoàn tất" },
+  { k: "cancelled", label: "Hủy" }, { k: "all", label: "Tất cả" },
+];
+
+const today = () => new Date(Date.now() + 7 * 3600_000).toISOString().slice(0, 10); // ngày theo giờ VN
+const dt = (iso: string) => {
+  const v = new Date(new Date(iso).getTime() + 7 * 3600_000).toISOString(); // giờ VN
+  return `${v.slice(8, 10)}/${v.slice(5, 7)} ${v.slice(11, 16)}`;
+};
+const d = (iso: string) => iso.split("-").reverse().join("/");
+const isOverdue = (o: Order) => o.status === "holding" && !!o.pickup_date && o.pickup_date < today();
+const addr = (o: Order) => [o.street, o.ward, o.province].filter(Boolean).join(", ");
+
+/** Đoạn chữ để dán vào KiotViet / Zalo */
+export function orderText(o: Order) {
+  const lines = [
+    `Đơn ${o.order_no} · ${dt(o.created_at)}`,
+    `Khách: ${o.customer_name} · ${o.phone}`,
+    `Giày: ${o.product_code} · ${o.product_name} · EU ${o.size_eu} · ${vnd(o.price)}`,
+    `Nhận: ${DELIVERY[o.delivery]}${o.delivery === "pickup" && o.pickup_date ? ` · hẹn lấy ${d(o.pickup_date)}` : ""}`,
+  ];
+  if (o.delivery !== "pickup") lines.push(`Địa chỉ: ${addr(o)}`);
+  lines.push(`Thanh toán: ${o.pay_type === "deposit" ? "Cọc" : "Trả đủ"} ${vnd(o.amount)} (ND: ${o.transfer_content})`);
+  const total = o.price + o.shipping_fee;
+  if (total > o.amount) lines.push(`Còn thu khi nhận: ${vnd(total - o.amount)}`);
+  if (o.note) lines.push(`Ghi chú: ${o.note}`);
+  return lines.join("\n");
+}
+
+export function Orders({ role }: { role: Role }) {
+  const [list, setList] = useState<Order[]>([]);
+  const [filter, setFilter] = useState<(typeof FILTERS)[number]["k"]>("open");
+  const [q, setQ] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [msg, setMsg] = useState("");
+
+  const load = useCallback(async () => {
+    setBusy(true);
+    const { data, error } = await sb().from("orders").select("*").order("created_at", { ascending: false }).limit(500);
+    if (error) setMsg(`Lỗi tải đơn: ${error.message}`); else setList(data as Order[]);
+    setBusy(false);
+  }, []);
+  // eslint-disable-next-line react-hooks/set-state-in-effect -- tải dữ liệu từ máy chủ (bất đồng bộ)
+  useEffect(() => { load(); const id = setInterval(load, 60_000); return () => clearInterval(id); }, [load]);
+
+  const shown = useMemo(() => {
+    const s = q.trim().toLowerCase().replace(/\s/g, "");
+    return list.filter((o) => {
+      if (s && !`${o.order_no}${o.phone}${o.product_code}${o.customer_name}`.toLowerCase().replace(/\s/g, "").includes(s)) return false;
+      if (filter === "all") return true;
+      if (filter === "open") return o.status === "pending" || o.status === "paid" || isOverdue(o);
+      if (filter === "overdue") return isOverdue(o);
+      return o.status === filter;
+    });
+  }, [list, filter, q]);
+  const overdue = list.filter(isOverdue).length;
+
+  async function setStatus(o: Order, status: Status) {
+    if (status === o.status) return;
+    if (status === "cancelled" && !confirm(`Hủy đơn ${o.order_no}? Giày ${o.product_code} sẽ mở bán lại.`)) return;
+    const { error } = await sb().from("orders").update({ status }).eq("id", o.id);
+    if (error) setMsg(`Không đổi được: ${error.message}`); else { setMsg(`${o.order_no} → ${STATUS[status].label}`); load(); }
+  }
+  async function saveNote(o: Order, admin_note: string) {
+    await sb().from("orders").update({ admin_note }).eq("id", o.id);
+  }
+  async function copy(o: Order) {
+    await navigator.clipboard.writeText(orderText(o));
+    setMsg(`Đã copy đơn ${o.order_no}`);
+  }
+
+  return (
+    <section>
+      <div className="adm-bar">
+        <h2>Đơn hàng</h2>
+        <input className="adm-search" placeholder="Tìm SĐT, mã đơn, mã giày…" value={q} onChange={(e) => setQ(e.target.value)} />
+        <button className="adm-btn adm-btn--ghost" onClick={load} disabled={busy}>{busy ? "Đang tải…" : "Tải lại"}</button>
+      </div>
+      <div className="adm-chips">
+        {FILTERS.map((f) => (
+          <button key={f.k} className={filter === f.k ? "is-on" : ""} onClick={() => setFilter(f.k)}>
+            {f.label}{f.k === "overdue" && overdue > 0 ? ` (${overdue})` : ""}
+          </button>
+        ))}
+      </div>
+      {msg && <p className="adm-msg">{msg}</p>}
+      {shown.length === 0 && <p className="adm-empty">Không có đơn nào ở mục này.</p>}
+      <div className="adm-orders">
+        {shown.map((o) => (
+          <article key={o.id} className={`adm-order is-${o.status} ${isOverdue(o) ? "is-overdue" : ""}`}>
+            <header>
+              <b>{o.order_no}</b>
+              <span className="adm-tag">{STATUS[o.status].label}</span>
+              {isOverdue(o) && <span className="adm-tag adm-tag--red">Quá hạn lấy {d(o.pickup_date!)}</span>}
+              <time>{dt(o.created_at)}</time>
+            </header>
+            <dl>
+              <dt>Khách</dt><dd>{o.customer_name} · <a href={`tel:${o.phone}`}>{o.phone}</a> · <a href={`https://zalo.me/${o.phone}`} target="_blank" rel="noopener">Zalo</a></dd>
+              <dt>Giày</dt><dd><a href={`/vi/giay/${o.product_code}`} target="_blank">{o.product_code}</a> · {o.product_name} · EU {o.size_eu} · {vnd(o.price)}</dd>
+              <dt>Nhận</dt><dd>{DELIVERY[o.delivery]}{o.delivery === "pickup" && o.pickup_date ? ` · hẹn ${d(o.pickup_date)}` : ""}{o.delivery !== "pickup" ? <><br />{addr(o)}</> : null}</dd>
+              <dt>Tiền</dt><dd>{o.pay_type === "deposit" ? "Cọc" : "Trả đủ"} <b>{vnd(o.amount)}</b> · ND <code>{o.transfer_content}</code>{o.price + o.shipping_fee > o.amount ? ` · còn thu ${vnd(o.price + o.shipping_fee - o.amount)}` : ""}</dd>
+              {o.note && <><dt>Ghi chú</dt><dd>{o.note}</dd></>}
+            </dl>
+            <div className="adm-order__act">
+              <select value={o.status} onChange={(e) => setStatus(o, e.target.value as Status)} title={STATUS[o.status].hint}>
+                {(Object.keys(STATUS) as Status[]).map((s) => <option key={s} value={s}>{STATUS[s].label}</option>)}
+              </select>
+              <button className="adm-btn" onClick={() => copy(o)}>Copy cho KiotViet</button>
+            </div>
+            <input className="adm-note-in" placeholder="Ghi chú nội bộ (vd. đã lên đơn KiotViet)" defaultValue={o.admin_note ?? ""} onBlur={(e) => e.target.value !== (o.admin_note ?? "") && saveNote(o, e.target.value)} />
+            {role === "owner" && o.status === "cancelled" && (
+              <button className="adm-link adm-link--red" onClick={async () => { if (confirm(`Xóa hẳn đơn ${o.order_no}?`)) { await sb().from("orders").delete().eq("id", o.id); load(); } }}>Xóa đơn</button>
+            )}
+          </article>
+        ))}
+      </div>
+    </section>
+  );
+}

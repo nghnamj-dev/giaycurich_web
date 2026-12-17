@@ -13,5 +13,5 @@ export function proxy(request: NextRequest) {
 
 export const config = {
   // bỏ qua file tĩnh, ảnh, _next
-  matcher: ["/((?!_next|api|samples|brand|favicon.ico|robots.txt|sitemap.xml|.*\\.[a-z0-9]+$).*)"],
+  matcher: ["/((?!_next|api|admin|samples|brand|favicon.ico|robots.txt|sitemap.xml|.*\\.[a-z0-9]+$).*)"],
 };

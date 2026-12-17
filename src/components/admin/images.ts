@@ -1,0 +1,29 @@
+"use client";
+/** Nén ảnh ngay trên máy trước khi up: cạnh dài tối đa 1600px, định dạng WebP (~150–300 KB/ảnh). */
+import { sb, publicImageUrl } from "@/lib/sb-browser";
+
+export async function compress(file: File, maxSide = 1600, quality = 0.82): Promise<Blob> {
+  const bmp = await createImageBitmap(file, { imageOrientation: "from-image" });
+  const scale = Math.min(1, maxSide / Math.max(bmp.width, bmp.height));
+  const w = Math.round(bmp.width * scale), h = Math.round(bmp.height * scale);
+  const canvas = document.createElement("canvas");
+  canvas.width = w; canvas.height = h;
+  canvas.getContext("2d")!.drawImage(bmp, 0, 0, w, h);
+  bmp.close();
+  return new Promise((res, rej) => canvas.toBlob((b) => (b ? res(b) : rej(new Error("compress_failed"))), "image/webp", quality));
+}
+
+/** Up 1 ảnh cho 1 đôi, trả về link công khai. */
+export async function uploadImage(code: string, n: number, file: File): Promise<string> {
+  const blob = await compress(file);
+  const path = `${code}/${n}-${Date.now().toString(36)}.webp`;
+  const { error } = await sb().storage.from("products").upload(path, blob, { contentType: "image/webp", cacheControl: "31536000", upsert: false });
+  if (error) throw error;
+  return publicImageUrl(path);
+}
+
+/** "GCR12_3.jpg" → { code: "GCR12", n: 3 }. Chấp nhận GCR12_3, gcr12-3, GCR12 (3). */
+export function parseName(name: string): { code: string; n: number } | null {
+  const m = name.match(/^(gcr\d+)\s*[_\-\s(]\s*(\d+)/i);
+  return m ? { code: m[1].toUpperCase(), n: Number(m[2]) } : null;
+}
