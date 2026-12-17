@@ -90,3 +90,11 @@
 .adm-kv table { font-size: 14px; min-width: 520px; }
 .adm-kv details { margin: 8px 0; font-size: 14px; }
 .adm-prod.is-hidden { border-style: dashed; }
+.adm-prod__act { display: flex; gap: 8px; flex-wrap: wrap; grid-column: 2; }
+.adm-pick { position: relative; overflow: hidden; display: inline-flex; align-items: center; gap: 4px; }
+.adm-pick input { position: absolute; inset: 0; opacity: 0; cursor: pointer; font-size: 0; }
+.adm-pick.is-busy { opacity: .6; }
+.adm-prod__msg { grid-column: 2 / -1; color: var(--sage-dark) !important; font-weight: 700; }
+@media (min-width: 760px) { .adm-prod__act { grid-column: auto; } }
+.adm-tools { margin-bottom: 12px; }
+.adm-tools > summary { cursor: pointer; font-weight: 700; padding: 8px 0; color: var(--sage-dark); }

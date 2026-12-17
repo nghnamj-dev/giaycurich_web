@@ -31,7 +31,6 @@ export function Products({ role }: { role: Role }) {
     const { data, error } = await sb().from("products").select("*").order("published_at", { ascending: false });
     if (error) setMsg(`Lỗi tải giày: ${error.message}`); else setList(data as Row[]);
   }, []);
-  // eslint-disable-next-line react-hooks/set-state-in-effect -- tải dữ liệu từ máy chủ (bất đồng bộ)
   useEffect(() => { load(); }, [load]);
 
   // gợi ý mã kế tiếp theo mã thật mới nhất (vd. HH000027 sau HH000026); sửa lại cho trùng KiotViet nếu cần
@@ -41,7 +40,34 @@ export function Products({ role }: { role: Role }) {
     const last = real.reduce((a, b) => (Number(b[2]) > Number(a[2]) ? b : a));
     return last[1] + String(Number(last[2]) + 1).padStart(last[2].length, "0");
   }, [list]);
-  const shown = list.filter((p) => !q || `${p.code} ${p.name} ${p.brand}`.toLowerCase().includes(q.toLowerCase()));
+  const [view, setView] = useState<"all" | "nophoto" | "available" | "sold">("all");
+  const noPhoto = (p: Row) => p.images.length === 0;
+  const shown = list.filter((p) => (!q || `${p.code} ${p.name} ${p.brand}`.toLowerCase().includes(q.toLowerCase()))
+    && (view === "all" || (view === "nophoto" ? noPhoto(p) : view === "sold" ? p.status === "sold" : p.status === "available")));
+  const [upCode, setUpCode] = useState("");
+  const [upMsg, setUpMsg] = useState<Record<string, string>>({});
+
+  /** Chọn ảnh trực tiếp cho 1 đôi (trên iPhone mở Thư viện ảnh, chọn nhiều ảnh; ảnh chọn trước = ảnh bìa). Ảnh được THÊM vào sau ảnh cũ. */
+  async function addPhotos(p: Row, files: FileList | null) {
+    if (!files?.length) return;
+    const arr = Array.from(files);
+    setUpCode(p.code);
+    try {
+      const start = p.images.length;
+      const urls: string[] = [];
+      for (const [i, f] of arr.entries()) {
+        setUpMsg((m) => ({ ...m, [p.code]: `Đang up ${i + 1}/${arr.length}…` }));
+        urls.push(await uploadImage(p.code, start + i + 1, f));
+      }
+      const show = p.status === "hidden" && p.images.length === 0;
+      const { error } = await sb().from("products").update({ images: [...p.images, ...urls], cutout: p.images.length ? p.cutout : null, ...(show ? { status: "available" } : {}), updated_at: new Date().toISOString() }).eq("code", p.code);
+      if (error) throw error;
+      setUpMsg((m) => ({ ...m, [p.code]: `✓ Đã thêm ${urls.length} ảnh${show ? " · đã hiện lên web" : ""}` }));
+      load();
+    } catch (e) {
+      setUpMsg((m) => ({ ...m, [p.code]: `Lỗi: ${(e as Error).message}` }));
+    } finally { setUpCode(""); }
+  }
   const samples = list.filter((p) => p.is_sample).length;
 
   async function quickStatus(p: Row, status: Row["status"]) {
@@ -99,6 +125,8 @@ export function Products({ role }: { role: Role }) {
         <button className="adm-btn" onClick={() => { setEdit(empty(nextCode)); setIsNew(true); }}>+ Thêm giày</button>
       </div>
 
+      <details className="adm-tools">
+        <summary>Công cụ: nhập file KiotViet · up ảnh hàng loạt từ máy tính</summary>
       <div className="adm-card adm-bulk">
         <b>Up ảnh hàng loạt</b>
         <p>Đặt tên ảnh theo mã hàng KiotViet: <code>HH000026_1.jpg</code>, <code>HH000026_2.jpg</code>… (ảnh _1 là ảnh bìa). Chọn nhiều ảnh của nhiều đôi cùng lúc, web tự nén và gắn đúng đôi. Ảnh mới sẽ <b>thay</b> ảnh cũ của đôi đó.</p>
@@ -107,12 +135,18 @@ export function Products({ role }: { role: Role }) {
       </div>
 
       <KvImport list={list} onDone={load} />
+      </details>
 
       {role === "owner" && samples > 0 && (
         <p className="adm-msg">Đang có {samples} đôi giày mẫu. <button className="adm-link adm-link--red" onClick={removeSamples}>Xóa hết giày mẫu</button></p>
       )}
       {msg && <p className="adm-msg">{msg}</p>}
 
+      <div className="adm-chips">
+        {([["all", "Tất cả"], ["nophoto", `Chưa có ảnh (${list.filter(noPhoto).length})`], ["available", "Còn hàng"], ["sold", "Sold"]] as const).map(([k, l]) => (
+          <button key={k} className={view === k ? "is-on" : ""} onClick={() => setView(k)}>{l}</button>
+        ))}
+      </div>
       <div className="adm-plist">
         {shown.map((p) => {
           const locked = p.locked_until && new Date(p.locked_until) > new Date();
@@ -128,7 +162,14 @@ export function Products({ role }: { role: Role }) {
               <select value={p.status} onChange={(e) => quickStatus(p, e.target.value as Row["status"])}>
                 {(Object.keys(STATUS) as Row["status"][]).map((s) => <option key={s} value={s}>{STATUS[s]}</option>)}
               </select>
-              <button className="adm-btn adm-btn--ghost" onClick={() => { setEdit(p); setIsNew(false); }}>Sửa</button>
+              <div className="adm-prod__act">
+                <label className={`adm-btn adm-pick ${upCode === p.code ? "is-busy" : ""}`}>
+                  📷 {p.images.length ? "Thêm ảnh" : "Chọn ảnh"}
+                  <input type="file" accept="image/*" multiple disabled={!!upCode} onChange={(e) => { addPhotos(p, e.target.files); e.target.value = ""; }} />
+                </label>
+                <button className="adm-btn adm-btn--ghost" onClick={() => { setEdit(p); setIsNew(false); }}>Sửa</button>
+              </div>
+              {upMsg[p.code] && <small className="adm-prod__msg">{upMsg[p.code]}</small>}
             </article>
           );
         })}
