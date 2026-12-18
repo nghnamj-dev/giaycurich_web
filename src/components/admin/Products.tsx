@@ -1,6 +1,6 @@
 "use client";
 /** Quản lý giày: thêm / sửa, đổi trạng thái, up ảnh từng đôi hoặc up hàng loạt theo tên file <mã hàng>_1.jpg (vd. HH000026_1.jpg). */
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { sb } from "@/lib/sb-browser";
 import { vnd } from "@/lib/format";
 import { sizeChart, euFromCm } from "@/data/size-chart";
@@ -33,6 +33,24 @@ export function Products({ role }: { role: Role }) {
     if (error) setMsg(`Lỗi tải giày: ${error.message}`); else setList(data as Row[]);
   }, []);
   useEffect(() => { load(); }, [load]);
+
+  // Tự nhờ máy chủ tách nền các đôi thật còn sót (vd. up qua Telegram lúc máy chủ bận) — 1 lần mỗi lần mở trang
+  const [sweep, setSweep] = useState("");
+  const swept = useRef(false);
+  useEffect(() => {
+    if (swept.current || !list.length) return;
+    swept.current = true;
+    const left = list.filter((p) => !p.is_sample && p.images.length > 0 && !p.cutout).length;
+    if (!left) return;
+    (async () => {
+      setSweep(`✂️ Máy chủ đang tự tách nền ${left} đôi…`);
+      const { data } = await sb().auth.getSession();
+      const r = await fetch("/api/cutout", { method: "POST", headers: { Authorization: `Bearer ${data.session?.access_token ?? ""}`, "Content-Type": "application/json" }, body: "{}" })
+        .then((x) => x.json()).catch(() => null) as { done?: string[]; left?: number } | null;
+      setSweep(r?.done?.length ? `✂️ Đã tự tách nền ${r.done.length} đôi${r.left ? `, còn ${r.left} đôi sẽ làm tiếp lần sau` : ""}.` : "");
+      load();
+    })();
+  }, [list, load]);
 
   // gợi ý mã kế tiếp theo mã thật mới nhất (vd. HH000027 sau HH000026); sửa lại cho trùng KiotViet nếu cần
   const nextCode = useMemo(() => {
@@ -170,6 +188,7 @@ export function Products({ role }: { role: Role }) {
         <p className="adm-msg">Đang có {samples} đôi giày mẫu. <button className="adm-link adm-link--red" onClick={removeSamples}>Xóa hết giày mẫu</button></p>
       )}
       {msg && <p className="adm-msg">{msg}</p>}
+      {sweep && <p className="adm-msg">{sweep}</p>}
 
       <div className="adm-chips">
         {([["all", "Tất cả"], ["nophoto", `Chưa có ảnh (${list.filter(noPhoto).length})`], ["nocut", `Chưa tách nền (${list.filter(noCut).length})`], ["available", "Còn hàng"], ["sold", "Sold"]] as const).map(([k, l]) => (
@@ -177,7 +196,7 @@ export function Products({ role }: { role: Role }) {
         ))}
       </div>
       {view === "nocut" && list.some(noCut) && (
-        <p className="adm-msg">Ảnh up qua Telegram chưa được tách nền. Tách ngay trên máy này (máy tính sẽ nhanh hơn điện thoại).{" "}
+        <p className="adm-msg">Web tự tách nền các đôi này (sau khi bot up ảnh, khi mở trang này, và mỗi đêm). Muốn làm ngay thì bấm:{" "}
           <button className="adm-btn" disabled={cutting} onClick={() => runCut(list.filter(noCut).map((p) => ({ code: p.code, cover: p.images[0] })))}>
             {cutting ? "Đang tách…" : `✂️ Tách nền tất cả (${list.filter(noCut).length})`}
           </button>

@@ -1,8 +1,14 @@
 import type { NextConfig } from "next";
 
 const nextConfig: NextConfig = {
-  // Giữ cấu hình đơn giản để chạy tốt trên Cloudflare (OpenNext).
   poweredByHeader: false,
+  // Tách nền trên máy chủ: không gói onnxruntime-web vào bundle (để nó tự tìm file .wasm),
+  // và đóng gói kèm file model + wasm cho các hàm cần tách nền.
+  serverExternalPackages: ["onnxruntime-web"],
+  outputFileTracingIncludes: {
+    "/api/telegram": ["./public/models/isnet-u8.onnx", "./node_modules/onnxruntime-web/dist/ort-wasm-simd-threaded.{wasm,mjs}", "./node_modules/onnxruntime-web/dist/ort.node.min.js"],
+    "/api/cutout": ["./public/models/isnet-u8.onnx", "./node_modules/onnxruntime-web/dist/ort-wasm-simd-threaded.{wasm,mjs}", "./node_modules/onnxruntime-web/dist/ort.node.min.js"],
+  },
 };
 
 export default nextConfig;

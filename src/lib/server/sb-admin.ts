@@ -19,6 +19,17 @@ export async function botDb<T = Record<string, unknown>>(action: string, body: R
   return json;
 }
 
+/** Người gọi là nhân viên/chủ shop đã đăng nhập /admin. */
+export async function requireStaff(req: Request): Promise<boolean> {
+  const token = req.headers.get("authorization")?.replace(/^Bearer\s+/i, "");
+  if (!token) return false;
+  const sb = createClient(supabaseConfig.url, supabaseConfig.key, { global: { headers: { Authorization: `Bearer ${token}` } }, auth: { persistSession: false } });
+  const { data: u, error } = await sb.auth.getUser(token);
+  if (error || !u.user) return false;
+  const { data: s } = await sb.from("staff").select("role").eq("user_id", u.user.id).maybeSingle();
+  return !!s?.role;
+}
+
 /** Kiểm tra người gọi là chủ shop (dựa vào token đăng nhập /admin gửi kèm; RLS chỉ cho nhân viên đọc bảng staff). */
 export async function requireOwner(req: Request): Promise<{ ok: true } | { ok: false; status: number; error: string }> {
   const token = req.headers.get("authorization")?.replace(/^Bearer\s+/i, "");

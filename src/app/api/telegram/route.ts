@@ -9,6 +9,7 @@ import { after } from "next/server";
 import sharp from "sharp";
 import { botDb, botSecret } from "@/lib/server/sb-admin";
 import { botToken, downloadFile, reply, webhookSecret } from "@/lib/server/telegram";
+import { cutCover } from "@/lib/server/cutout";
 
 export const runtime = "nodejs";
 export const maxDuration = 60;
@@ -94,10 +95,14 @@ async function attach(chatId: number, fromId: number | null, code: string, reply
   if (!fin.ok) return reply(chatId, `⚠️ ${code}: lưu ảnh lỗi (${fin.error}).`, replyTo);
   const show = fin.shown;
 
+  // tự tách nền ảnh bìa (ảnh đầu tiên) ngay trên máy chủ
+  let cut = "";
+  try { await Promise.race([cutCover(code, urls[0]), new Promise((_, rej) => setTimeout(() => rej(new Error("timeout")), 30_000))]); cut = "\n✂️ Đã tự tách nền ảnh bìa."; }
+  catch (e) { console.error("[telegram] tách nền lỗi", code, (e as Error).message); cut = "\n✂️ Chưa tách nền được ảnh bìa, web sẽ tự thử lại khi mở trang quản trị."; }
+
   const site = process.env.NEXT_PUBLIC_SITE_URL || "https://giaycurich-web.vercel.app";
   await reply(chatId,
     `✅ ${code}: đã up ${urls.length} ảnh${failed.length ? ` (lỗi ảnh số ${failed.join(", ")})` : ""}.` +
-    `${show ? " Đôi này đã hiện lên web." : fin.hidden ? " Đôi này đang ẩn, bật lại trong trang quản trị." : ""}\n${site}/vi/giay/${encodeURIComponent(code)}` +
-    `\n✂️ Tách nền ảnh bìa: ${site}/admin → Giày → Chưa tách nền`,
+    `${show ? " Đôi này đã hiện lên web." : fin.hidden ? " Đôi này đang ẩn, bật lại trong trang quản trị." : ""}\n${site}/vi/giay/${encodeURIComponent(code)}${cut}`,
     replyTo);
 }

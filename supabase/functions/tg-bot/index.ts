@@ -23,6 +23,17 @@ Deno.serve(async (req) => {
       const { data, error } = await sb.rpc("apply_bank_tx", { p: b.tx });
       return J(error ? { error: error.message } : data, error ? 500 : 200);
     }
+    case "pending_cut": { // các đôi thật đã có ảnh nhưng chưa tách nền ảnh bìa
+      const { data, error } = await sb.from("products").select("code, images").is("cutout", null).eq("is_sample", false).neq("images", "{}").order("updated_at", { ascending: false }).limit(50);
+      if (error) return J({ error: error.message }, 500);
+      return J({ items: (data ?? []).filter((p) => p.images?.length).map((p) => ({ code: p.code, cover: p.images[0] })) });
+    }
+    case "set_cutout": { // chỉ ghi nếu ảnh bìa chưa bị đổi trong lúc tách
+      const { data: p } = await sb.from("products").select("images").eq("code", b.code).maybeSingle();
+      if (!p || p.images?.[0] !== b.cover) return J({ ok: false, error: "cover_changed" });
+      const { error } = await sb.from("products").update({ cutout: b.url, updated_at: new Date().toISOString() }).eq("code", b.code);
+      return J({ ok: !error, error: error?.message });
+    }
     case "chat": { // ghi nhận nhóm, trả về đã được duyệt chưa
       const { data: c } = await sb.from("tg_chats").select("approved").eq("chat_id", b.chat_id).maybeSingle();
       await sb.from("tg_chats").upsert({ chat_id: b.chat_id, title: b.title, last_seen: new Date().toISOString(), ...(c ? {} : { approved: false }) });
