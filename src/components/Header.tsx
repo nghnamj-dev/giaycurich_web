@@ -14,9 +14,13 @@ export function Header({ lang, t }: { lang: Locale; t: Dict }) {
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
   }, [open]);
-  const links = [
+  // Chỉ 2 mục chính hiện trên thanh menu; mọi thứ khác nằm trong nút 3 gạch
+  const main = [
     { href: `/${lang}#kho-giay`, label: t.nav.shop },
     { href: `/${lang}/order-nhat`, label: t.nav.japan },
+  ];
+  const links = [
+    ...main,
     { href: `/${lang}/chon-size`, label: t.nav.size },
     { href: `/${lang}/gioi-thieu`, label: t.nav.about },
     { href: `/${lang}/lien-he`, label: t.nav.contact },
@@ -30,10 +34,14 @@ export function Header({ lang, t }: { lang: Locale; t: Dict }) {
   return (
     <header className="header">
       <div className="container header__inner">
-        <button className="burger" aria-label={t.nav.menu} aria-expanded={open} onClick={() => setOpen(!open)}>
-          <span className="burger__bars"><span /><span /><span /></span>
-          <span className="burger__label">{t.nav.menu}</span>
-        </button>
+        <div className="header__left">
+          <button className={`burger${open ? " is-open" : ""}`} aria-label={t.nav.menu} aria-expanded={open} onClick={() => setOpen(!open)}>
+            <span /><span /><span />
+          </button>
+          <nav className="header__nav" aria-label="Chính">
+            {main.map((l) => <Link key={l.href} href={l.href}>{l.label}</Link>)}
+          </nav>
+        </div>
         <Link href={`/${lang}`} className="header__logo" aria-label="Giày Cũ Rích"><Logo /></Link>
         <div className="header__tools">
           <LangSwitch lang={lang} />
@@ -41,9 +49,8 @@ export function Header({ lang, t }: { lang: Locale; t: Dict }) {
       </div>
       {open && (
         <div className="drawer">
-          <nav className="container">
-            {links.map((l) => <Link key={l.href} href={l.href} className="drawer__main" onClick={() => setOpen(false)}>{l.label}</Link>)}
-            {extra.map((l) => <Link key={l.href} href={l.href} onClick={() => setOpen(false)}>{l.label}</Link>)}
+          <nav>
+            {[...links, ...extra].map((l, i) => <Link key={l.href} href={l.href} className={i < main.length ? "drawer__main" : undefined} onClick={() => setOpen(false)}>{l.label}</Link>)}
           </nav>
         </div>
       )}

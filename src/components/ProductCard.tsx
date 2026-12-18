@@ -14,13 +14,16 @@ export function ProductCard({ p, lang, t, priority = false }: { p: Product; lang
         {p.status !== "available" && <span className={`card__status card__status--${p.status}`}>{t.status[p.status]}</span>}
         {isNew && p.status === "available" && <span className="pill pill--new">{t.badge.new}</span>}
       </span>
-      <span className="card__body">
-        <span className="card__sizes">
-          <b>EU {fmtSize(p.sizeEU)}</b>
-          <span>{fmtSize(p.lengthCm)} cm</span>
-        </span>
+      <span className="card__body card__body--soft">
         <span className="card__name">{p.name}</span>
-        <span className="card__price">{vnd(p.price)}</span>
+        <span className="card__meta">
+          Size {fmtSize(p.sizeEU)} · {fmtSize(p.lengthCm)} cm
+          <span className="card__cond">{lang === "vi" ? `mới ${p.conditionPct}%` : `${p.conditionPct}% new`}</span>
+        </span>
+        <span className="card__foot">
+          <span className="card__price">{vnd(p.price)}</span>
+          <span className="card__go" aria-hidden="true">→</span>
+        </span>
       </span>
     </Link>
   );

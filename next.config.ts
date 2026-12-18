@@ -2,6 +2,8 @@ import type { NextConfig } from "next";
 
 const nextConfig: NextConfig = {
   poweredByHeader: false,
+  // cho phép mở bản chạy thử (npm run dev) từ điện thoại trong cùng mạng wifi
+  allowedDevOrigins: ["192.168.*.*"],
   // Tách nền trên máy chủ: không gói onnxruntime-web vào bundle (để nó tự tìm file .wasm),
   // và đóng gói kèm file model + wasm cho các hàm cần tách nền.
   serverExternalPackages: ["onnxruntime-web"],

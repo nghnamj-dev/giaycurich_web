@@ -5,7 +5,6 @@ import { getDict, hasLocale } from "@/lib/i18n";
 import { getNewArrivals, getProducts } from "@/lib/data";
 import { ProductCard } from "@/components/ProductCard";
 import { ShopBrowser } from "@/components/ShopBrowser";
-import { fmtSize } from "@/lib/format";
 import { Title } from "@/components/Title";
 import { SizeFinder } from "@/components/SizeFinder";
 
@@ -16,9 +15,6 @@ export default async function Home({ params }: PageProps<"/[lang]">) {
   if (!hasLocale(lang)) notFound();
   const t = getDict(lang);
   const [products, fresh] = await Promise.all([getProducts(), getNewArrivals()]);
-  const avail = products.filter((p) => p.status === "available");
-  const sizes = avail.map((p) => p.sizeEU);
-  const minS = sizes.length ? Math.min(...sizes) : 0, maxS = sizes.length ? Math.max(...sizes) : 0;
 
   return (
     <>
@@ -33,8 +29,7 @@ export default async function Home({ params }: PageProps<"/[lang]">) {
             </h1>
             <p className="hero__lead">{t.hero.lead}</p>
             <div className="hero__cta">
-              <a href="#kho-giay" className="btn btn--dark">{t.hero.ctaSize}</a>
-              <a href="#hang-moi" className="btn btn--ghost">{t.hero.ctaNew}</a>
+              <a href="#hang-moi" className="btn">{t.hero.ctaNew}</a>
             </div>
           </div>
           <div className="hero__stack" aria-hidden="true">
@@ -44,16 +39,10 @@ export default async function Home({ params }: PageProps<"/[lang]">) {
             </div>
             {/* màn hình nhỏ hơn: hổ nằm ngủ cạnh logo */}
             <SleepyTiger className="tiger--stack" />
-            <span className="sticker"><span><b>{t.hero.sticker1}</b>{t.hero.sticker2}</span></span>
           </div>
         </div>
         {/* Bé hổ ngủ ở góc trái dưới (màn hình rộng ≥1500px) */}
         <SleepyTiger className="tiger--side" />
-        <div className="container hero__stats">
-          <div><b>{avail.length}</b><span>{t.hero.stats.available}</span></div>
-          <div><b>{fresh.length}</b><span>{t.hero.stats.newWeek}</span></div>
-          <div><b>{fmtSize(minS)}–{fmtSize(maxS)}</b><span>{t.hero.stats.sizes} EU</span></div>
-        </div>
       </section>
 
       {fresh.length > 0 && (

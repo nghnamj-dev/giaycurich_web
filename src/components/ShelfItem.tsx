@@ -18,7 +18,7 @@ export function ShelfItem({ p, lang, t, i = 0 }: { p: Product; lang: Locale; t: 
       </span>
       <span className="shelf__ledge" aria-hidden="true" />
       <span className="shelf__info">
-        <span className="shelf__size"><b>EU {fmtSize(p.sizeEU)}</b> · {fmtSize(p.lengthCm)} cm</span>
+        <span className="shelf__size"><b>EU {fmtSize(p.sizeEU)}</b><span className="shelf__cm"> · {fmtSize(p.lengthCm)} cm</span></span>
         <span className="shelf__name">{p.name}</span>
         <span className="shelf__price">{vnd(p.price)}</span>
       </span>
