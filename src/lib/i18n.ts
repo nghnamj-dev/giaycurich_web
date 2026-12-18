@@ -76,14 +76,14 @@ const vi = {
       "1 – 1,5 triệu",
       "Trên 1,5 triệu",
     ],
-    tipCm: "Đo chiều dài bàn chân rồi chọn số cm lớn hơn khoảng 0.5 – 1 cm.",
+    tipCm: "Đo chiều dài bàn chân rồi chọn số cm bằng chân hoặc lớn hơn 0.5 cm.",
   },
   finder: {
     title: "Không chắc size?",
     lead: "Mỗi hãng một form. Đo chiều dài bàn chân (cm) rồi nhập vào đây, web sẽ lọc ra những đôi có chiều dài vừa với bạn.",
     label: "Chiều dài bàn chân",
     go: "Lọc giày vừa",
-    tip: "Mẹo: đứng lên tờ giấy, gót sát tường, đánh dấu ngón dài nhất rồi đo. Web chọn giày dài hơn chân 0.5 – 1.5 cm.",
+    tip: "Mẹo: đứng lên tờ giấy, gót sát tường, đánh dấu ngón dài nhất rồi đo. Web lọc những đôi dài bằng chân bạn hoặc dài hơn 0.5 cm.",
     bad: "Nhập chiều dài từ 20 đến 32 cm nhé",
   },
   how: {
@@ -268,14 +268,14 @@ const en: Dict = {
     count: "{n} pairs · {a} available",
     empty: "Nothing matches yet. Try fewer filters or come back next week!",
     priceRanges: ["Under 700k", "700k – 1M", "1M – 1.5M", "Over 1.5M"],
-    tipCm: "Measure your foot, then pick a length about 0.5 – 1 cm longer.",
+    tipCm: "Measure your foot, then pick the same length or 0.5 cm longer.",
   },
   finder: {
     title: "Not sure about size?",
     lead: "Every brand fits differently. Measure your foot in cm and we'll show the pairs that fit.",
     label: "Foot length",
     go: "Find my fit",
-    tip: "Tip: stand on paper with your heel against a wall, mark your longest toe and measure. We pick shoes 0.5 – 1.5 cm longer than your foot.",
+    tip: "Tip: stand on paper with your heel against a wall, mark your longest toe and measure. We show pairs the same length as your foot or 0.5 cm longer.",
     bad: "Please enter 20 to 32 cm",
   },
   how: {

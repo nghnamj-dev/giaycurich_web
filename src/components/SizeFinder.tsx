@@ -3,7 +3,7 @@ import { useState } from "react";
 import { usePathname, useRouter } from "next/navigation";
 import type { Dict } from "@/lib/i18n";
 
-/** Nhập chiều dài bàn chân → lọc những đôi dài hơn chân 0.5 – 1.5 cm. */
+/** Nhập chiều dài bàn chân X cm → chỉ lọc những đôi dài X cm hoặc X + 0.5 cm. */
 export function SizeFinder({ cms, t }: { cms: number[]; t: Dict }) {
   const router = useRouter();
   const pathname = usePathname();
@@ -14,8 +14,10 @@ export function SizeFinder({ cms, t }: { cms: number[]; t: Dict }) {
       const v = parseFloat(String(new FormData(e.currentTarget).get("cm")).replace(",", "."));
       if (!v || v < 20 || v > 32) { setErr(t.finder.bad); return; }
       setErr("");
-      const fit = cms.filter((c) => c >= v + 0.5 && c <= v + 1.5);
-      router.push(`${pathname}?by=cm${fit.length ? `&cm=${fit.join(",")}` : ""}#kho-giay`);
+      const fit = cms.filter((c) => c >= v - 0.001 && c <= v + 0.501);
+      // không có đôi nào vừa → vẫn lọc theo đúng số cm để hiện "chưa có đôi phù hợp" (không hiện cả kho)
+      const pick = fit.length ? fit : [Math.round(v * 2) / 2];
+      router.push(`${pathname}?by=cm&cm=${pick.join(",")}#kho-giay`);
     }}>
       <label htmlFor="footCm">{t.finder.label}</label>
       <div className="finder__row">
