@@ -1,4 +1,5 @@
-// Supabase Edge Function "tg-bot": phần việc cần quyền cao của bot Telegram (ghi bảng tg_*, up ảnh, gắn ảnh vào giày).
+// Supabase Edge Function "tg-bot": phần việc cần quyền cao của máy chủ web: bot Telegram (ghi bảng tg_*, up ảnh, gắn ảnh vào giày)
+// và ghi nhận tiền vào từ SePay (action "bank_tx").
 // Chỉ máy chủ web (Vercel) gọi được: phải gửi kèm mật khẩu bot (x-gcr-secret), đối chiếu với mã băm trong private.app_secrets.
 import { createClient } from "npm:@supabase/supabase-js@2.120.1";
 
@@ -18,6 +19,10 @@ Deno.serve(async (req) => {
 
   const b = await req.json();
   switch (b.action) {
+    case "bank_tx": { // 1 giao dịch SePay (đã kiểm chữ ký ở Vercel) → khớp mã đơn DHxxxx, đủ tiền thì đơn thành "đã trả"
+      const { data, error } = await sb.rpc("apply_bank_tx", { p: b.tx });
+      return J(error ? { error: error.message } : data, error ? 500 : 200);
+    }
     case "chat": { // ghi nhận nhóm, trả về đã được duyệt chưa
       const { data: c } = await sb.from("tg_chats").select("approved").eq("chat_id", b.chat_id).maybeSingle();
       await sb.from("tg_chats").upsert({ chat_id: b.chat_id, title: b.title, last_seen: new Date().toISOString(), ...(c ? {} : { approved: false }) });

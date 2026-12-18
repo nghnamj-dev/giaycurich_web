@@ -196,6 +196,9 @@ button { cursor: pointer; }
 .co__qr.is-open.is-expired .co__qrCode { opacity: .15; filter: blur(2px); }
 .co__timer { text-align: center; margin: 0; font-weight: 600; }
 .co__timer b { font-size: 22px; font-variant-numeric: tabular-nums; background: var(--ink); color: var(--sage); border-radius: 8px; padding: 0 8px; margin-left: 4px; }
+.co__okTitle { margin: 4px 0 0; font-size: 22px; font-weight: 900; }
+.co__check--wait { background: var(--sage-soft); animation: coPulse 1.2s ease-in-out infinite; }
+@keyframes coPulse { 50% { transform: scale(.92); } }
 .co__hint { font-size: 13px; color: var(--muted); margin: 0; }
 .co__done { text-align: center; }
 .co__check { margin: 4px auto 0; width: 64px; height: 64px; border-radius: 50%; border: 2px solid var(--ink); background: var(--sage); display: grid; place-items: center; font-size: 32px; font-weight: 900; box-shadow: var(--shadow); }

@@ -57,6 +57,22 @@ export function Checkout({ p, t, onClose }: { p: Product; t: Dict; onClose: () =
     return () => { document.body.style.overflow = prev; window.removeEventListener("keydown", onKey); };
   }, [onClose]);
 
+  // Tự kiểm tra đơn đã nhận tiền chưa (SePay báo tiền vào, hoặc shop bấm "đã trả" trong /admin)
+  const [paidOk, setPaidOk] = useState(false);
+  useEffect(() => {
+    if ((step !== 3 && step !== 4) || !order || paidOk) return;
+    let stop = false;
+    const check = async () => {
+      try {
+        const rows = await sbRpc<{ status: string }[]>("order_status", { p_order_no: order.order_no, p_phone: f.phone.replace(/[\s.]/g, "") });
+        if (!stop && rows?.[0] && ["paid", "holding", "done"].includes(rows[0].status)) { setPaidOk(true); setStep(4); }
+      } catch { /* thử lại lần sau */ }
+    };
+    check();
+    const id = setInterval(check, 4000);
+    return () => { stop = true; clearInterval(id); };
+  }, [step, order, paidOk, f.phone]);
+
   // đồng hồ đếm ngược ở bước QR
   useEffect(() => {
     if (step !== 3) return;
@@ -229,8 +245,15 @@ export function Checkout({ p, t, onClose }: { p: Product; t: Dict; onClose: () =
 
         {step === 4 && (
           <div className="co__body co__done">
-            <p className="co__check">✓</p>
-            <p>{c.thanks}</p>
+            {paidOk ? <>
+              <p className="co__check">✓</p>
+              <h3 className="co__okTitle">{c.paidOk}</h3>
+              <p>{c.paidOkText}</p>
+            </> : <>
+              <p className="co__check co__check--wait">…</p>
+              <p>{c.thanks}</p>
+              <p className="co__muted">{c.waitingAuto}</p>
+            </>}
             {f.delivery === "sameday" && <ZaloBtn href={zalo} c={c} />}
             {order && <p className="co__muted">{c.previewNote}<b>{order.order_no}</b></p>}
             <button className="btn btn--dark btn--block" onClick={onClose}>{c.close}</button>
