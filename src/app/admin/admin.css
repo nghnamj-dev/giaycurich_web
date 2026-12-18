@@ -52,6 +52,7 @@
 .adm-plist { display: grid; gap: 8px; }
 .adm-prod { display: grid; grid-template-columns: 64px 1fr; gap: 6px 12px; align-items: center; background: #fff; border: 2px solid var(--ink); border-radius: 12px; padding: 8px 10px; }
 .adm-prod img { width: 64px; height: 64px; object-fit: cover; border-radius: 8px; background: var(--sage-soft); grid-row: span 2; }
+.adm-prod img.is-cut { object-fit: contain; background: #2b342d; padding: 4px; box-sizing: border-box; }
 .adm-prod p { margin: 2px 0; font-size: 14px; }
 .adm-prod small { color: var(--muted); }
 .adm-prod select, .adm-prod button { grid-column: 2; justify-self: start; }

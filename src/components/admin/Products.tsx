@@ -5,6 +5,7 @@ import { sb } from "@/lib/sb-browser";
 import { vnd } from "@/lib/format";
 import { sizeChart, euFromCm } from "@/data/size-chart";
 import { parseName, uploadImage } from "./images";
+import { cutCover } from "./cutout";
 import { parseKiotViet, type KvParse } from "./kiotviet";
 import type { Role } from "./AdminApp";
 
@@ -40,12 +41,35 @@ export function Products({ role }: { role: Role }) {
     const last = real.reduce((a, b) => (Number(b[2]) > Number(a[2]) ? b : a));
     return last[1] + String(Number(last[2]) + 1).padStart(last[2].length, "0");
   }, [list]);
-  const [view, setView] = useState<"all" | "nophoto" | "available" | "sold">("all");
+  const [view, setView] = useState<"all" | "nophoto" | "nocut" | "available" | "sold">("all");
   const noPhoto = (p: Row) => p.images.length === 0;
+  const noCut = (p: Row) => p.images.length > 0 && !p.cutout;
   const shown = list.filter((p) => (!q || `${p.code} ${p.name} ${p.brand}`.toLowerCase().includes(q.toLowerCase()))
-    && (view === "all" || (view === "nophoto" ? noPhoto(p) : view === "sold" ? p.status === "sold" : p.status === "available")));
+    && (view === "all" || (view === "nophoto" ? noPhoto(p) : view === "nocut" ? noCut(p) : view === "sold" ? p.status === "sold" : p.status === "available")));
   const [upCode, setUpCode] = useState("");
   const [upMsg, setUpMsg] = useState<Record<string, string>>({});
+  const [cutting, setCutting] = useState(false);
+
+  /** Tách nền ảnh bìa (_1) của các đôi, lần lượt từng đôi, ngay trên máy này. */
+  async function runCut(jobs: { code: string; cover: string }[]) {
+    if (!jobs.length) return;
+    setCutting(true);
+    for (const [i, j] of jobs.entries()) {
+      const pre = jobs.length > 1 ? `(${i + 1}/${jobs.length}) ` : "";
+      try {
+        await cutCover(j.code, j.cover, (st) => setUpMsg((m) => ({ ...m, [j.code]: `✂️ ${pre}${st}` })));
+        setUpMsg((m) => ({ ...m, [j.code]: "✓ Đã tách nền ảnh bìa" }));
+      } catch (e) {
+        setUpMsg((m) => ({ ...m, [j.code]: `Tách nền lỗi: ${(e as Error).message}` }));
+      }
+    }
+    setCutting(false);
+    load();
+  }
+  async function revertCut(p: Row) {
+    const { error } = await sb().from("products").update({ cutout: null, updated_at: new Date().toISOString() }).eq("code", p.code);
+    if (error) setMsg(error.message); else { setUpMsg((m) => ({ ...m, [p.code]: "Đang dùng ảnh gốc" })); load(); }
+  }
 
   /** Chọn ảnh trực tiếp cho 1 đôi (trên iPhone mở Thư viện ảnh, chọn nhiều ảnh; ảnh chọn trước = ảnh bìa). Ảnh được THÊM vào sau ảnh cũ. */
   async function addPhotos(p: Row, files: FileList | null) {
@@ -64,6 +88,7 @@ export function Products({ role }: { role: Role }) {
       if (error) throw error;
       setUpMsg((m) => ({ ...m, [p.code]: `✓ Đã thêm ${urls.length} ảnh${show ? " · đã hiện lên web" : ""}` }));
       load();
+      if (!p.images.length && urls.length) runCut([{ code: p.code, cover: urls[0] }]);
     } catch (e) {
       setUpMsg((m) => ({ ...m, [p.code]: `Lỗi: ${(e as Error).message}` }));
     } finally { setUpCode(""); }
@@ -90,6 +115,7 @@ export function Products({ role }: { role: Role }) {
     }
     const log: string[] = bad.length ? [`Bỏ qua (tên không đúng dạng MãHàng_1, vd. HH000026_1): ${bad.join(", ")}`] : [];
     setBulk([...log, "Đang up…"]);
+    const toCut: { code: string; cover: string }[] = [];
     for (const [code, items] of groups) {
       if (!list.some((p) => p.code === code)) { log.push(`${code}: chưa có đôi này, thêm thông tin giày trước rồi up lại`); continue; }
       try {
@@ -101,11 +127,14 @@ export function Products({ role }: { role: Role }) {
         const { error } = await sb().from("products").update({ images: urls, cutout: null, ...(show ? { status: "available" } : {}), updated_at: new Date().toISOString() }).eq("code", code);
         if (error) throw error;
         log.push(`${code}: xong ${urls.length} ảnh ✓${show ? " · đã hiện lên web" : ""}`);
+        if (urls.length) toCut.push({ code, cover: urls[0] });
       } catch (e) { log.push(`${code}: lỗi ${(e as Error).message}`); }
       setBulk([...log]);
     }
-    setBulk([...log, "Hoàn tất."]);
+    setBulk([...log, toCut.length ? `Đã up xong. Đang tách nền ảnh bìa ${toCut.length} đôi (xem dưới từng đôi)…` : "Hoàn tất."]);
     load();
+    await runCut(toCut);
+    if (toCut.length) setBulk([...log, "Hoàn tất (đã tách nền ảnh bìa)."]);
   }
 
   async function removeSamples() {
@@ -143,17 +172,24 @@ export function Products({ role }: { role: Role }) {
       {msg && <p className="adm-msg">{msg}</p>}
 
       <div className="adm-chips">
-        {([["all", "Tất cả"], ["nophoto", `Chưa có ảnh (${list.filter(noPhoto).length})`], ["available", "Còn hàng"], ["sold", "Sold"]] as const).map(([k, l]) => (
+        {([["all", "Tất cả"], ["nophoto", `Chưa có ảnh (${list.filter(noPhoto).length})`], ["nocut", `Chưa tách nền (${list.filter(noCut).length})`], ["available", "Còn hàng"], ["sold", "Sold"]] as const).map(([k, l]) => (
           <button key={k} className={view === k ? "is-on" : ""} onClick={() => setView(k)}>{l}</button>
         ))}
       </div>
+      {view === "nocut" && list.some(noCut) && (
+        <p className="adm-msg">Ảnh up qua Telegram chưa được tách nền. Tách ngay trên máy này (máy tính sẽ nhanh hơn điện thoại).{" "}
+          <button className="adm-btn" disabled={cutting} onClick={() => runCut(list.filter(noCut).map((p) => ({ code: p.code, cover: p.images[0] })))}>
+            {cutting ? "Đang tách…" : `✂️ Tách nền tất cả (${list.filter(noCut).length})`}
+          </button>
+        </p>
+      )}
       <div className="adm-plist">
         {shown.map((p) => {
           const locked = p.locked_until && new Date(p.locked_until) > new Date();
           return (
             <article key={p.code} className={`adm-prod is-${p.status}`}>
               {/* eslint-disable-next-line @next/next/no-img-element */}
-              <img src={p.images[0] || p.cutout || ""} alt="" loading="lazy" />
+              <img className={p.cutout ? "is-cut" : ""} src={p.cutout || p.images[0] || ""} alt="" loading="lazy" />
               <div>
                 <b>{p.code}</b> {p.is_sample && <span className="adm-tag">mẫu</span>} {locked && <span className="adm-tag adm-tag--warn">đang có người đặt</span>} {p.status === "hidden" && p.images.length === 0 && <span className="adm-tag adm-tag--warn">chờ ảnh</span>}
                 <p>{p.name}</p>
@@ -168,6 +204,8 @@ export function Products({ role }: { role: Role }) {
                   <input type="file" accept="image/*" multiple disabled={!!upCode} onChange={(e) => { addPhotos(p, e.target.files); e.target.value = ""; }} />
                 </label>
                 <button className="adm-btn adm-btn--ghost" onClick={() => { setEdit(p); setIsNew(false); }}>Sửa</button>
+                {p.images.length > 0 && <button className="adm-btn adm-btn--ghost" disabled={cutting} onClick={() => runCut([{ code: p.code, cover: p.images[0] }])}>✂️ {p.cutout ? "Tách lại" : "Tách nền"}</button>}
+                {p.cutout && <button className="adm-btn adm-btn--ghost" onClick={() => revertCut(p)}>Dùng ảnh gốc</button>}
               </div>
               {upMsg[p.code] && <small className="adm-prod__msg">{upMsg[p.code]}</small>}
             </article>
@@ -175,12 +213,12 @@ export function Products({ role }: { role: Role }) {
         })}
       </div>
 
-      {edit && <Editor row={edit} isNew={isNew} role={role} codes={list.map((p) => p.code)} onClose={() => setEdit(null)} onSaved={() => { setEdit(null); load(); }} />}
+      {edit && <Editor row={edit} isNew={isNew} role={role} codes={list.map((p) => p.code)} onClose={() => setEdit(null)} onSaved={(job) => { setEdit(null); load(); if (job) runCut([job]); }} />}
     </section>
   );
 }
 
-function Editor({ row, isNew, role, codes, onClose, onSaved }: { row: Row; isNew: boolean; role: Role; codes: string[]; onClose: () => void; onSaved: () => void }) {
+function Editor({ row, isNew, role, codes, onClose, onSaved }: { row: Row; isNew: boolean; role: Role; codes: string[]; onClose: () => void; onSaved: (cut?: { code: string; cover: string }) => void }) {
   const [r, setR] = useState<Row>(row);
   const [files, setFiles] = useState<File[]>([]);
   const [busy, setBusy] = useState("");
@@ -206,7 +244,7 @@ function Editor({ row, isNew, role, codes, onClose, onSaved }: { row: Row; isNew
       setBusy("Đang lưu…");
       const data = {
         code, name: r.name.trim(), brand: r.brand.trim(), gender: r.gender, size_eu: r.size_eu, length_cm: r.length_cm,
-        price: r.price, condition_pct: r.condition_pct, images, cutout: files.length ? null : r.cutout,
+        price: r.price, condition_pct: r.condition_pct, images, cutout: images[0] === row.images[0] ? r.cutout : null, // đổi ảnh bìa → tách nền lại
         status: r.status === "hidden" && row.status === "hidden" && row.images.length === 0 && images.length > 0 ? "available" : r.status,
         note_vi: r.note_vi?.trim() || null, note_en: r.note_en?.trim() || null, updated_at: new Date().toISOString(),
         sold_at: r.status === "sold" ? r.sold_at ?? new Date().toISOString() : null,
@@ -214,7 +252,7 @@ function Editor({ row, isNew, role, codes, onClose, onSaved }: { row: Row; isNew
       };
       const { error } = isNew ? await sb().from("products").insert(data) : await sb().from("products").update(data).eq("code", row.code);
       if (error) throw error;
-      onSaved();
+      onSaved(images.length && (images[0] !== row.images[0] || !r.cutout) ? { code, cover: images[0] } : undefined);
     } catch (e2) {
       setErr(`Lỗi: ${(e2 as Error).message}`);
     } finally { setBusy(""); }

@@ -97,6 +97,7 @@ async function attach(chatId: number, fromId: number | null, code: string, reply
   const site = process.env.NEXT_PUBLIC_SITE_URL || "https://giaycurich-web.vercel.app";
   await reply(chatId,
     `✅ ${code}: đã up ${urls.length} ảnh${failed.length ? ` (lỗi ảnh số ${failed.join(", ")})` : ""}.` +
-    `${show ? " Đôi này đã hiện lên web." : fin.hidden ? " Đôi này đang ẩn, bật lại trong trang quản trị." : ""}\n${site}/vi/giay/${encodeURIComponent(code)}`,
+    `${show ? " Đôi này đã hiện lên web." : fin.hidden ? " Đôi này đang ẩn, bật lại trong trang quản trị." : ""}\n${site}/vi/giay/${encodeURIComponent(code)}` +
+    `\n✂️ Tách nền ảnh bìa: ${site}/admin → Giày → Chưa tách nền`,
     replyTo);
 }
