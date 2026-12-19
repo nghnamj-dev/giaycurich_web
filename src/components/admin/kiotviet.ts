@@ -54,7 +54,7 @@ export function parseKiotViet(rows: Cell[][]): KvParse {
     const { base, size } = splitSize(rawName);
     if (size == null) return skipped.push({ row, reason: `${code}: tên "${rawName}" không có size ở cuối` });
     const cm = cmFromEu(size);
-    if (cm == null) return skipped.push({ row, reason: `${code}: size ${size} không có trong bảng size (vd. không có 36.5, 38.5, 41, 43)` });
+    if (cm == null) return skipped.push({ row, reason: `${code}: size ${size} không có trong bảng size (vd. không có 36.5, 38.5, 41, 43). Muốn thêm size mới thì nhắn để cập nhật bảng size` });
     const price = num(r[cPrice]);
     if (!(price > 0)) return skipped.push({ row, reason: `${code}: giá bán trống hoặc sai` });
     const sc = cStock >= 0 ? r[cStock] : null;

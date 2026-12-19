@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { sb } from "@/lib/sb-browser";
 import { vnd } from "@/lib/format";
-import { sizeChart, euFromCm } from "@/data/size-chart";
+import { sizeChart } from "@/data/size-chart";
 import { parseName, uploadImage } from "./images";
 import { cutCover } from "./cutout";
 import { parseKiotViet, type KvParse } from "./kiotviet";
@@ -294,9 +294,10 @@ function Editor({ row, isNew, role, codes, onClose, onSaved }: { row: Row; isNew
           <label>Mã hàng (giống KiotViet)<input value={r.code} placeholder="HH000026" onChange={(e) => set("code", e.target.value.toUpperCase())} disabled={!isNew} /></label>
           <label>Hãng<input value={r.brand} onChange={(e) => set("brand", e.target.value)} placeholder="Onitsuka Tiger" /></label>
           <label className="wide">Tên giày<input value={r.name} onChange={(e) => set("name", e.target.value)} placeholder="Onitsuka Tiger Mexico 66 Yellow" /></label>
-          <label>Chiều dài (cm, theo bảng size)
-            <select value={r.length_cm} onChange={(e) => { const cm = Number(e.target.value); setR((x) => ({ ...x, length_cm: cm, size_eu: euFromCm(cm) ?? x.size_eu })); }}>
-              {sizeChart.map((s) => <option key={s[0]} value={s[0]}>{s[0]} cm · EU {s[3]}</option>)}
+          <label>Size (theo bảng size)
+            <select value={sizeChart.some((s) => s[3] === r.size_eu && s[0] === r.length_cm) ? r.size_eu : ""} onChange={(e) => { const eu = Number(e.target.value); const row = sizeChart.find((s) => s[3] === eu); if (row) setR((x) => ({ ...x, length_cm: row[0], size_eu: eu })); }}>
+              {!sizeChart.some((s) => s[3] === r.size_eu && s[0] === r.length_cm) && <option value="">{r.length_cm} cm · EU {r.size_eu}</option>}
+              {sizeChart.map((s) => <option key={s[3]} value={s[3]}>EU {s[3]} · {s[0]} cm</option>)}
             </select>
           </label>
           <label>Size EU<input type="number" step="0.5" value={r.size_eu} onChange={(e) => set("size_eu", Number(e.target.value))} /></label>

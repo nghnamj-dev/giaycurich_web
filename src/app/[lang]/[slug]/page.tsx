@@ -42,7 +42,7 @@ export default async function ContentPage({ params }: PageProps<"/[lang]/[slug]"
             <table>
               <thead><tr><th>{vi ? "Nhật (cm)" : "Japan (cm)"}</th><th>US<br /><small>{vi ? "Nam / Unisex" : "Men / Unisex"}</small></th><th>US<br /><small>{vi ? "Nữ" : "Women"}</small></th><th>EU</th></tr></thead>
               <tbody>{sizeChart.map(([cm, m, w, eu]) => (
-                <tr key={cm}><td><b>{cm.toFixed(1)}</b></td><td>{m}</td><td>{w || "–"}</td><td><b>{eu}</b></td></tr>
+                <tr key={eu}><td><b>{cm % 0.5 ? cm.toFixed(2) : cm.toFixed(1)}</b></td><td>{m || "–"}</td><td>{w || "–"}</td><td><b>{eu}</b></td></tr>
               ))}</tbody>
             </table>
           </div>
