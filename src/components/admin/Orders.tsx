@@ -10,7 +10,7 @@ export type Order = {
   customer_name: string; phone: string; delivery: "ship" | "pickup" | "sameday";
   province: string | null; ward: string | null; street: string | null; pickup_date: string | null; note: string | null;
   pay_type: "deposit" | "full"; amount: number; shipping_fee: number; transfer_content: string;
-  status: Status; admin_note: string | null; created_at: string;
+  status: Status; admin_note: string | null; tracking_no: string | null; created_at: string;
 };
 type Status = "pending" | "paid" | "holding" | "done" | "cancelled";
 
@@ -90,6 +90,13 @@ export function Orders({ role }: { role: Role }) {
   async function saveNote(o: Order, admin_note: string) {
     await sb().from("orders").update({ admin_note }).eq("id", o.id);
   }
+  async function saveTracking(o: Order, raw: string) {
+    const tracking_no = raw.trim() || null;
+    if (tracking_no === (o.tracking_no ?? null)) return;
+    const { error } = await sb().from("orders").update({ tracking_no }).eq("id", o.id);
+    if (error) setMsg(`Chưa lưu được mã vận đơn: ${error.message}`);
+    else { setMsg(tracking_no ? `${o.order_no}: đã lưu mã vận đơn ${tracking_no}` : `${o.order_no}: đã xóa mã vận đơn`); load(); }
+  }
   async function copy(o: Order) {
     await navigator.clipboard.writeText(orderText(o));
     setMsg(`Đã copy đơn ${o.order_no}`);
@@ -133,6 +140,13 @@ export function Orders({ role }: { role: Role }) {
               </select>
               <button className="adm-btn" onClick={() => copy(o)}>Copy cho KiotViet</button>
             </div>
+            {o.delivery !== "pickup" && (
+              <label className="adm-track">
+                <span>Mã vận đơn</span>
+                <input key={o.tracking_no ?? ""} placeholder="Dán mã vận đơn từ KiotViet, khách sẽ thấy ở trang tra cứu" maxLength={60} defaultValue={o.tracking_no ?? ""}
+                  onBlur={(e) => saveTracking(o, e.target.value)} onKeyDown={(e) => { if (e.key === "Enter") e.currentTarget.blur(); }} />
+              </label>
+            )}
             <input className="adm-note-in" placeholder="Ghi chú nội bộ (vd. đã lên đơn KiotViet)" defaultValue={o.admin_note ?? ""} onBlur={(e) => e.target.value !== (o.admin_note ?? "") && saveNote(o, e.target.value)} />
             {role === "owner" && o.status === "cancelled" && (
               <button className="adm-link adm-link--red" onClick={async () => { if (confirm(`Xóa hẳn đơn ${o.order_no}?`)) { await sb().from("orders").delete().eq("id", o.id); load(); } }}>Xóa đơn</button>

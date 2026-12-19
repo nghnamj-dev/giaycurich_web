@@ -115,3 +115,5 @@
 .adm-phone__row { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 4px; }
 .adm-phone__row img { width: 100%; aspect-ratio: 1; object-fit: cover; border-radius: 6px; background: #eee; }
 .adm-phone__row img.is-cover { outline: 3px solid var(--ink); outline-offset: -3px; }
+.adm-track { display: grid; grid-template-columns: auto 1fr; align-items: center; gap: 8px; font-size: 13px; font-weight: 700; }
+.adm-track input { width: 100%; font-size: 14px !important; }

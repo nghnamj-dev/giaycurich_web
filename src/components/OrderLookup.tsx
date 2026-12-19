@@ -14,7 +14,7 @@ import { sbRpc } from "@/lib/supabase";
 type Row = {
   order_no: string; created_at: string; product_code: string; product_name: string; size_eu: number | null;
   price: number; shipping_fee: number; amount: number; paid_amount: number; pay_type: string; delivery: "ship" | "pickup" | "sameday";
-  status: "pending" | "paid" | "holding" | "done" | "cancelled"; pickup_date: string | null; image: string | null;
+  status: "pending" | "paid" | "holding" | "done" | "cancelled"; pickup_date: string | null; image: string | null; tracking_no: string | null;
 };
 
 export const LAST_ORDER_KEY = "gcr_last_order";
@@ -29,6 +29,7 @@ export function OrderLookup({ t, lang }: { t: Dict; lang: Locale }) {
   const [rows, setRows] = useState<Row[] | null>(null);
   const [shownPhone, setShownPhone] = useState("");
   const [checkedAt, setCheckedAt] = useState(0);
+  const [copied, setCopied] = useState("");
 
   useEffect(() => {
     let saved: { phone?: string } = {};
@@ -103,6 +104,17 @@ export function OrderLookup({ t, lang }: { t: Dict; lang: Locale }) {
                   <dd>{c[o.delivery]}{o.delivery === "pickup" && o.pickup_date ? <small> · {c.pickupOn} {o.pickup_date.split("-").reverse().join("/")}</small>
                     : null}</dd>
                 </dl>
+                {o.tracking_no && (
+                  <div className="lk__track">
+                    <span>{c.tracking}</span>
+                    <button type="button" className="lk__trackBtn" onClick={async () => {
+                      try { await navigator.clipboard.writeText(o.tracking_no!); setCopied(o.order_no); setTimeout(() => setCopied(""), 2000); } catch {}
+                    }} aria-label={`${c.copy} ${o.tracking_no}`}>
+                      <code>{o.tracking_no}</code><b>{copied === o.order_no ? c.copied : c.copy}</b>
+                    </button>
+                    <small className="co__muted">{c.trackingHint}</small>
+                  </div>
+                )}
                 {old && <p className="co__muted">{c.pendingOldNote}</p>}
               </article>
             );

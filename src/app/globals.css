@@ -634,3 +634,8 @@ button { cursor: pointer; }
 .lk__name { margin: 0 0 4px; font-weight: 800; }
 .lk__item .co__muted { margin: 0; }
 .lk__card .co__muted { margin: 0; }
+.lk__track { display: grid; gap: 6px; padding: 12px 14px; border: 2px dashed var(--ink); border-radius: 14px; background: var(--sage-soft); font-size: 13px; font-weight: 700; }
+.lk__trackBtn { display: flex; align-items: center; justify-content: space-between; gap: 10px; width: 100%; padding: 10px 12px; border: 2px solid var(--ink); border-radius: 12px; background: var(--paper); cursor: pointer; font: inherit; color: var(--ink); text-align: left; }
+.lk__trackBtn code { font-size: 17px; font-weight: 800; letter-spacing: .03em; word-break: break-all; }
+.lk__trackBtn b { flex: none; padding: 4px 12px; border-radius: 999px; background: var(--ink); color: var(--sage); font-size: 13px; }
+.lk__trackBtn:active { transform: translateY(1px); }
