@@ -101,3 +101,17 @@
 .adm-tools > summary { cursor: pointer; font-weight: 700; padding: 8px 0; color: var(--sage-dark); }
 .adm-tabs { flex-wrap: wrap; }
 .adm-card ol { padding-left: 20px; line-height: 1.6; }
+/* Up ảnh hàng loạt từ điện thoại (6 ảnh = 1 đôi) */
+.adm-phone { border-color: var(--sage-deep, #6f8460); }
+.adm-phone__pick { display: inline-flex; cursor: pointer; }
+.adm-phone__ok { color: #2f6b2f !important; font-weight: 700; }
+.adm-phone__bad { color: #b3261e !important; font-weight: 700; }
+.adm-btn--go { margin: 4px 0 12px; font-size: 17px; padding: 12px 18px; }
+.adm-phone__groups { display: grid; gap: 10px; margin-top: 6px; }
+.adm-phone__pair { border: 1.5px solid #d8d6cf; border-radius: 12px; padding: 8px; }
+.adm-phone__pair.is-bad { border-color: #b3261e; background: #fff4f2; }
+.adm-phone__head { font-size: 13px; margin-bottom: 6px; display: flex; flex-wrap: wrap; gap: 4px 8px; }
+.adm-phone__head span { color: var(--muted); }
+.adm-phone__row { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 4px; }
+.adm-phone__row img { width: 100%; aspect-ratio: 1; object-fit: cover; border-radius: 6px; background: #eee; }
+.adm-phone__row img.is-cover { outline: 3px solid var(--ink); outline-offset: -3px; }

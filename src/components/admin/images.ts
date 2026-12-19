@@ -10,14 +10,21 @@ export async function compress(file: File, maxSide = 1600, quality = 0.82): Prom
   canvas.width = w; canvas.height = h;
   canvas.getContext("2d")!.drawImage(bmp, 0, 0, w, h);
   bmp.close();
-  return new Promise((res, rej) => canvas.toBlob((b) => (b ? res(b) : rej(new Error("compress_failed"))), "image/webp", quality));
+  const enc = (type: string) => new Promise<Blob | null>((res) => canvas.toBlob(res, type, quality));
+  // Safari (iPhone) không nén được WebP mà trả về PNG rất nặng → dùng JPEG thay thế
+  const webp = await enc("image/webp");
+  if (webp && webp.type === "image/webp") return webp;
+  const jpg = await enc("image/jpeg");
+  if (!jpg) throw new Error("compress_failed");
+  return jpg;
 }
 
 /** Up 1 ảnh cho 1 đôi, trả về link công khai. */
 export async function uploadImage(code: string, n: number, file: File): Promise<string> {
   const blob = await compress(file);
-  const path = `${code}/${n}-${Date.now().toString(36)}.webp`;
-  const { error } = await sb().storage.from("products").upload(path, blob, { contentType: "image/webp", cacheControl: "31536000", upsert: false });
+  const ext = blob.type === "image/webp" ? "webp" : "jpg";
+  const path = `${code}/${n}-${Date.now().toString(36)}.${ext}`;
+  const { error } = await sb().storage.from("products").upload(path, blob, { contentType: blob.type, cacheControl: "31536000", upsert: false });
   if (error) throw error;
   return publicImageUrl(path);
 }

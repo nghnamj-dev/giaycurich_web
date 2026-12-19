@@ -6,6 +6,7 @@ import { vnd } from "@/lib/format";
 import { sizeChart } from "@/data/size-chart";
 import { parseName, uploadImage } from "./images";
 import { cutCover } from "./cutout";
+import { PhoneBulk } from "./PhoneBulk";
 import { parseKiotViet, type KvParse } from "./kiotviet";
 import type { Role } from "./AdminApp";
 
@@ -13,6 +14,7 @@ type Row = {
   code: string; name: string; brand: string; gender: "nam" | "nu" | "unisex"; size_eu: number; length_cm: number;
   price: number; condition_pct: number; images: string[]; cutout: string | null; status: "available" | "held" | "sold" | "hidden";
   locked_until: string | null; sold_at: string | null; published_at: string; note_vi: string | null; note_en: string | null; is_sample: boolean;
+  imported_at?: string | null; import_row?: number | null;
 };
 const STATUS = { available: "Còn hàng", held: "Đang được giữ", sold: "Sold", hidden: "Ẩn khỏi web" } as const;
 const empty = (code: string): Row => ({
@@ -197,7 +199,7 @@ export function Products({ role }: { role: Role }) {
       <details className="adm-tools">
         <summary>Công cụ: nhập file KiotViet · up ảnh hàng loạt từ máy tính{role === "owner" ? " · xóa tất cả giày" : ""}</summary>
       <div className="adm-card adm-bulk">
-        <b>Up ảnh hàng loạt</b>
+        <b>Up ảnh hàng loạt theo tên file (máy tính)</b>
         <p>Đặt tên ảnh theo mã hàng KiotViet: <code>HH000026_1.jpg</code>, <code>HH000026_2.jpg</code>… (ảnh _1 là ảnh bìa). Chọn nhiều ảnh của nhiều đôi cùng lúc, web tự nén và gắn đúng đôi. Ảnh mới sẽ <b>thay</b> ảnh cũ của đôi đó.</p>
         <input type="file" accept="image/*" multiple onChange={(e) => { bulkUpload(e.target.files); e.target.value = ""; }} />
         {bulk.length > 0 && <ul className="adm-log">{bulk.map((l, i) => <li key={i}>{l}</li>)}</ul>}
@@ -218,6 +220,8 @@ export function Products({ role }: { role: Role }) {
       )}
       {msg && <p className="adm-msg">{msg}</p>}
       {sweep && <p className="adm-msg">{sweep}</p>}
+
+      <PhoneBulk list={list} onDone={load} />
 
       <div className="adm-chips">
         {([["all", "Tất cả"], ["nophoto", `Chưa có ảnh (${list.filter(noPhoto).length})`], ["nocut", `Chưa tách nền (${list.filter(noCut).length})`], ["available", "Còn hàng"], ["sold", "Sold"]] as const).map(([k, l]) => (
