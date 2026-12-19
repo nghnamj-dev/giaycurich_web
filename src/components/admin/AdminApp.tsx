@@ -13,9 +13,10 @@ import { Orders } from "./Orders";
 import { Products } from "./Products";
 import { Staff } from "./Staff";
 import { Telegram } from "./Telegram";
+import { Notify } from "./Notify";
 
 export type Role = "owner" | "staff";
-type Tab = "orders" | "products" | "staff" | "telegram";
+type Tab = "orders" | "products" | "staff" | "telegram" | "notify";
 
 export function AdminApp() {
   const [session, setSession] = useState<Session | null>(null);
@@ -50,6 +51,7 @@ export function AdminApp() {
             <button className={tab === "products" ? "is-on" : ""} onClick={() => setTab("products")}>Giày</button>
             {role === "owner" && <button className={tab === "staff" ? "is-on" : ""} onClick={() => setTab("staff")}>Nhân viên</button>}
             {role === "owner" && <button className={tab === "telegram" ? "is-on" : ""} onClick={() => setTab("telegram")}>Telegram</button>}
+            {role === "owner" && <button className={tab === "notify" ? "is-on" : ""} onClick={() => setTab("notify")}>Báo đơn</button>}
           </nav>
         )}
         <div className="adm-me">
@@ -67,7 +69,7 @@ export function AdminApp() {
           </div>
         ) : tab === "orders" ? <Orders role={role} />
           : tab === "products" ? <Products role={role} />
-          : tab === "staff" ? <Staff /> : <Telegram />}
+          : tab === "staff" ? <Staff /> : tab === "notify" ? <Notify /> : <Telegram />}
       </main>
     </div>
   );
