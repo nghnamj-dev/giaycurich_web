@@ -21,6 +21,7 @@ export function Footer({ lang, t }: { lang: Locale; t: Dict }) {
           <Link href={L("chon-size")}>{t.nav.size}</Link>
           <Link href={L("review")}>Review</Link>
           <Link href={L("outfit")}>Outfit inspo</Link>
+          <Link href={L("tra-cuu-don")}>{t.lookup.nav}</Link>
           <Link href={L("lien-he")}>{t.nav.contact}</Link>
         </div>
         <div>

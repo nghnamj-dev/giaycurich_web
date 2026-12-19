@@ -118,6 +118,8 @@ export function Checkout({ p, t, onClose }: { p: Product; t: Dict; onClose: () =
         });
         const o = rows[0];
         setOrder(o);
+        // nhớ đơn trên máy khách để trang Tra cứu đơn điền sẵn (xem OrderLookup.tsx)
+        try { localStorage.setItem("gcr_last_order", JSON.stringify({ phone: f.phone.replace(/[^0-9]/g, "") })); } catch {}
         await showQr(o);
       }
     } catch (e) {
@@ -255,7 +257,7 @@ export function Checkout({ p, t, onClose }: { p: Product; t: Dict; onClose: () =
               <p className="co__muted">{c.waitingAuto}</p>
             </>}
             {f.delivery === "sameday" && <ZaloBtn href={zalo} c={c} />}
-            {order && <p className="co__muted">{c.previewNote}<b>{order.order_no}</b></p>}
+            {order && <p className="co__muted">{c.previewNote}<b>{order.order_no}</b>. {t.lookup.saveHint} <a href={t.lookup.href}>{t.lookup.nav}</a>.</p>}
             <button className="btn btn--dark btn--block" onClick={onClose}>{c.close}</button>
           </div>
         )}
