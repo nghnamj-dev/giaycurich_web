@@ -453,18 +453,23 @@ button { cursor: pointer; }
 .empty--wall { color: var(--off); border-color: rgba(247,245,239,.4); margin: 10px; }
 
 .shelf { --glow: 214,232,190; position: relative; display: flex; flex-direction: column; min-width: 0; text-decoration: none; color: var(--off); padding-top: 18px; isolation: isolate; outline: none;
-  animation: lightOn .9s ease-out both; animation-delay: calc(var(--i, 0) * 70ms); }
-/* đèn rọi từ trên xuống */
-.shelf::before { content: ""; position: absolute; z-index: -1; left: 6%; right: 6%; top: 0; bottom: 30%;
-  background: radial-gradient(60% 85% at 50% 0%, rgba(247,245,239,.30), rgba(var(--glow),.08) 55%, transparent 75%);
-  opacity: .55; transition: opacity .35s, transform .35s; }
-/* bóng đèn nhỏ */
-.shelf::after { content: ""; position: absolute; top: 0; left: 50%; width: 34px; height: 4px; margin-left: -17px; border-radius: 4px; background: #f7f5ef; box-shadow: 0 0 10px 2px rgba(247,245,239,.55); opacity: .7; transition: opacity .35s, box-shadow .35s; }
+  animation: shelfIn .6s ease-out both; animation-delay: calc(var(--i, 0) * 50ms); }
+/* đèn rọi từ trên xuống: chùm sáng hình nón, mờ dần xuống dưới và ra hai bên (không có viền khung).
+   Mặc định TẮT, chỉ bật khi trỏ chuột vào đôi giày. */
+.shelf::before { content: ""; position: absolute; z-index: -1; left: -18%; right: -18%; top: 2px; bottom: 6%; pointer-events: none;
+  background:
+    conic-gradient(from 152deg at 50% 0%, transparent 0deg, rgba(255,250,236,.12) 14deg, rgba(255,250,236,.30) 28deg, rgba(255,250,236,.12) 42deg, transparent 56deg),
+    radial-gradient(ellipse 34% 70% at 50% 0%, rgba(255,250,236,.38), rgba(var(--glow),.12) 45%, transparent 100%);
+  -webkit-mask-image: linear-gradient(180deg, #000 0%, rgba(0,0,0,.85) 35%, transparent 100%);
+  mask-image: linear-gradient(180deg, #000 0%, rgba(0,0,0,.85) 35%, transparent 100%);
+  opacity: 0; transform-origin: 50% 0; transform: scaleY(.85); transition: opacity .45s ease, transform .6s cubic-bezier(.2,.8,.2,1); }
+/* bóng đèn nhỏ: lúc tắt chỉ là thanh mờ */
+.shelf::after { content: ""; position: absolute; top: 0; left: 50%; width: 34px; height: 4px; margin-left: -17px; border-radius: 4px; background: rgba(247,245,239,.16); box-shadow: none; transition: background .3s, box-shadow .35s; }
 .shelf__stage { position: relative; display: grid; place-items: end center; aspect-ratio: 16 / 9; padding: 0 6px; }
 .shelf__shoe { width: 92%; height: 100%; object-fit: contain; object-position: center bottom;
   filter: drop-shadow(0 6px 6px rgba(0,0,0,.45)); transition: transform .4s cubic-bezier(.2,.8,.2,1), filter .4s; }
 .shelf__ledge { display: block; height: 7px; margin: 2px 4% 0; border-radius: 2px;
-  background: linear-gradient(180deg, rgba(247,245,239,.55), rgba(247,245,239,.15)); box-shadow: 0 1px 0 rgba(0,0,0,.4), 0 10px 18px -6px rgba(0,0,0,.6); transition: box-shadow .35s, background .35s; }
+  background: linear-gradient(180deg, rgba(247,245,239,.28), rgba(247,245,239,.08)); box-shadow: 0 1px 0 rgba(0,0,0,.4), 0 10px 18px -6px rgba(0,0,0,.6); transition: box-shadow .35s, background .35s; }
 .shelf__info { display: flex; flex-direction: column; gap: 1px; padding: 10px 6px 4px; text-align: center; }
 .shelf__size { font-size: 12px; color: rgba(247,245,239,.7); }
 .shelf__size b { color: var(--off); font-weight: 800; background: rgba(156,175,136,.28); border: 1px solid rgba(156,175,136,.7); border-radius: 6px; padding: 0 6px; white-space: nowrap; }
@@ -477,19 +482,18 @@ button { cursor: pointer; }
 .shelf__status--held { color: var(--sage); border-color: var(--sage); }
 .shelf.is-sold .shelf__shoe { filter: grayscale(1) brightness(.55); }
 .shelf.is-sold .shelf__price { color: rgba(247,245,239,.5); text-decoration: line-through; }
-.shelf.is-sold::before, .shelf.is-sold::after { opacity: .15; }
 
 /* bật đèn: trỏ chuột (máy tính), chọn bằng bàn phím, hoặc tự sáng khi cuộn tới giữa màn hình (điện thoại, lớp .is-lit) */
-.shelf.is-lit::before, .shelf:focus-visible::before { opacity: 1; transform: scaleY(1.08); }
-.shelf.is-lit::after, .shelf:focus-visible::after { opacity: 1; box-shadow: 0 0 18px 6px rgba(247,245,239,.8); }
+.shelf.is-lit::before, .shelf:focus-visible::before { opacity: 1; transform: scaleY(1); }
+.shelf.is-lit::after, .shelf:focus-visible::after { background: #fffaf0; box-shadow: 0 0 10px 3px rgba(255,250,236,.9), 0 0 26px 8px rgba(255,250,236,.35); }
 .shelf.is-lit .shelf__shoe, .shelf:focus-visible .shelf__shoe { transform: translateY(-10px) scale(1.06);
   filter: drop-shadow(0 0 14px rgba(var(--glow),.75)) drop-shadow(0 0 32px rgba(var(--glow),.35)) drop-shadow(0 16px 10px rgba(0,0,0,.45)); }
 .shelf.is-lit .shelf__ledge, .shelf:focus-visible .shelf__ledge { background: linear-gradient(180deg, #f7f5ef, rgba(214,232,190,.5)); box-shadow: 0 0 16px 2px rgba(var(--glow),.6), 0 10px 18px -6px rgba(0,0,0,.6); }
 .shelf.is-lit .shelf__price, .shelf:focus-visible .shelf__price { color: #d6e8be; }
 /* chỉ máy có chuột mới sáng theo hover (tránh "kẹt sáng" sau khi chạm trên điện thoại) */
 @media (hover: hover) {
-  .shelf:hover::before { opacity: 1; transform: scaleY(1.08); }
-  .shelf:hover::after { opacity: 1; box-shadow: 0 0 18px 6px rgba(247,245,239,.8); }
+  .shelf:hover::before { opacity: 1; transform: scaleY(1); }
+  .shelf:hover::after { background: #fffaf0; box-shadow: 0 0 10px 3px rgba(255,250,236,.9), 0 0 26px 8px rgba(255,250,236,.35); }
   .shelf:hover .shelf__shoe { transform: translateY(-10px) scale(1.06);
     filter: drop-shadow(0 0 14px rgba(var(--glow),.75)) drop-shadow(0 0 32px rgba(var(--glow),.35)) drop-shadow(0 16px 10px rgba(0,0,0,.45)); }
   .shelf:hover .shelf__ledge { background: linear-gradient(180deg, #f7f5ef, rgba(214,232,190,.5)); box-shadow: 0 0 16px 2px rgba(var(--glow),.6), 0 10px 18px -6px rgba(0,0,0,.6); }
@@ -498,10 +502,11 @@ button { cursor: pointer; }
 }
 /* đôi đã bán: đèn không sáng hẳn */
 .shelf.is-sold.is-lit .shelf__shoe, .shelf.is-sold:focus-visible .shelf__shoe { filter: grayscale(1) brightness(.75); }
-.shelf.is-sold.is-lit::before, .shelf.is-sold.is-lit::after { opacity: .3; }
+.shelf.is-sold.is-lit::before { opacity: .35; }
+@media (hover: hover) { .shelf.is-sold:hover::before { opacity: .35; } }
 /* khung chờ khi kho đang tải */
 .wall--loading { min-height: 420px; }
-@keyframes lightOn { 0% { opacity: 0; } 30% { opacity: .5; } 40% { opacity: .15; } 55% { opacity: .85; } 65% { opacity: .5; } 100% { opacity: 1; } }
+@keyframes shelfIn { from { opacity: 0; transform: translateY(6px); } }
 
 @media (min-width: 720px) {
   .wall { padding: 34px 22px 14px; }
