@@ -13,6 +13,8 @@ export type KvParse = { items: KvItem[]; skipped: { row: number; reason: string 
 type Cell = string | number | boolean | Date | null | undefined;
 
 const BRANDS = ["Onitsuka Tiger", "New Balance", "Dr. Martens", "Nike", "Adidas", "Asics", "Converse", "Vans", "Puma", "Reebok", "Salomon", "Mizuno", "Saucony", "Hoka", "On", "Birkenstock", "Clarks", "Crocs", "Fila", "Jordan", "Veja", "Diadora", "Le Coq Sportif", "Karhu", "Merrell", "Timberland"];
+/** Hãng mặc định của shop: tên trong file KiotViet thường chỉ ghi phối màu. */
+export const DEFAULT_BRAND = "Onitsuka Tiger";
 const norm = (s: string) => s.normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/đ/gi, "d").toLowerCase().trim();
 const num = (v: Cell) => (typeof v === "number" ? v : Number(String(v ?? "").replace(/[^\d.,-]/g, "").replace(/\.(?=\d{3}\b)/g, "").replace(",", ".")));
 
@@ -58,8 +60,11 @@ export function parseKiotViet(rows: Cell[][]): KvParse {
     const sc = cStock >= 0 ? r[cStock] : null;
     const stockRaw = sc == null || String(sc).trim() === "" ? 1 : num(sc); // để trống = 1 đôi
     const brandCell = cBrand >= 0 ? String(r[cBrand] ?? "").trim() : "";
+    // File chỉ ghi tên phối màu → tự thêm "Onitsuka Tiger" phía trước (trừ khi tên/cột thương hiệu đã ghi hãng khác)
+    const known = guessBrand(base) || (brandCell && norm(brandCell) !== norm(DEFAULT_BRAND) ? brandCell : "");
+    const name = known ? base : `${DEFAULT_BRAND} ${base}`;
     seen.add(code);
-    items.push({ row, code, name: base, brand: brandCell || guessBrand(base), sizeEU: size, lengthCm: cm, price: Math.round(price), stock: Number.isFinite(stockRaw) && stockRaw > 0 ? 1 : 0 });
+    items.push({ row, code, name, brand: known || DEFAULT_BRAND, sizeEU: size, lengthCm: cm, price: Math.round(price), stock: Number.isFinite(stockRaw) && stockRaw > 0 ? 1 : 0 });
   });
   return { items, skipped };
 }
