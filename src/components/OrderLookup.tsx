@@ -71,6 +71,7 @@ export function OrderLookup({ t, lang }: { t: Dict; lang: Locale }) {
           <label className="fld"><span>{c.orderNo}</span>
             <input value={no} onChange={(e) => setNo(e.target.value)} autoCapitalize="characters" autoComplete="off" placeholder={c.orderNoPh} required />
           </label>
+          <p className="co__muted lk__forgot">{c.forgot}</p>
           {err && <p className="co__err" role="alert">{err}</p>}
           <button className="btn btn--dark" type="submit" disabled={busy}>{busy ? c.searching : c.submit}</button>
         </form>

@@ -634,3 +634,4 @@ button { cursor: pointer; }
 .lk__name { margin: 0 0 4px; font-weight: 800; }
 .lk__item .co__muted { margin: 0; }
 .lk__card .co__muted { margin: 0; }
+.lk__forgot { margin: -4px 0 0; font-size: 13px; }

@@ -225,6 +225,7 @@ const vi = {
     zaloBtn: "Nhắn Zalo shop", zaloSub: "0764586791 · Giày Cũ Rích",
     community: "Vào group cộng đồng Zalo",
     saveHint: "Lưu lại mã đơn để tra cứu sau tại trang",
+    forgot: "Quên mã đơn? Mở app ngân hàng, xem nội dung lần chuyển khoản cho shop (VD: HH2491 DH1007), hoặc nhắn Zalo kèm số điện thoại để shop tra giúp.",
   },
   pending: "Nội dung đang được cập nhật.",
 };
@@ -447,6 +448,7 @@ const en: Dict = {
     zaloBtn: "Message us on Zalo", zaloSub: "0764586791 · Giày Cũ Rích",
     community: "Join our Zalo community",
     saveHint: "Keep your order code to track it later at",
+    forgot: "Forgot your code? Check the transfer note in your banking app (e.g. HH2491 DH1007), or message us on Zalo with your phone number and we'll look it up.",
   },
   pending: "Content coming soon.",
 };
