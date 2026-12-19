@@ -112,7 +112,13 @@ export function OrderLookup({ t, lang }: { t: Dict; lang: Locale }) {
                     }} aria-label={`${c.copy} ${o.tracking_no}`}>
                       <code>{o.tracking_no}</code><b>{copied === o.order_no ? c.copied : c.copy}</b>
                     </button>
-                    <small className="co__muted">{c.trackingHint}</small>
+                    {site.carrier.trackUrl && (
+                      <a className="btn btn--sage btn--sm" href={site.carrier.trackUrl} target="_blank" rel="noopener"
+                        onClick={() => { navigator.clipboard?.writeText(o.tracking_no!).catch(() => {}); setCopied(o.order_no); }}>
+                        {fill(c.trackOpen, { carrier: site.carrier.name })} ↗
+                      </a>
+                    )}
+                    <small className="co__muted">{fill(c.trackingHint, { carrier: site.carrier.name })}</small>
                   </div>
                 )}
                 {old && <p className="co__muted">{c.pendingOldNote}</p>}

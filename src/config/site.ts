@@ -13,6 +13,8 @@ export const site = {
   hours: "10:00 – 22:00",
   phone: "0764586791",
   zalo: "0764586791",       // Zalo shop: Giày Cũ Rích
+  // Đơn vị vận chuyển (trang tra cứu chính thức, có captcha nên không điền sẵn mã được)
+  carrier: { name: "Viettel Post", trackUrl: "https://viettelpost.com.vn/tra-cuu-hanh-trinh-don/" },
   zaloCommunity: "https://zalo.me/g/1yhbhpctjww4cngythrd",
   zaloGroups: [] as { name: string; url: string }[], // TODO: link nhóm cộng đồng Zalo
   instagram: {
