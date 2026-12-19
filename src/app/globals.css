@@ -613,3 +613,24 @@ button { cursor: pointer; }
 /* Máy tắt hiệu ứng (Windows: Animation effects = Off): chỉ bỏ đèn nhấp nháy khi kệ bật sáng và cuộn mượt.
    Các chuyển động nhẹ (logo lơ lửng, bé hổ ngủ, giày nhấc lên khi trỏ chuột) vẫn giữ. */
 @media (prefers-reduced-motion: reduce) { .shelf { animation: none; } html { scroll-behavior: auto; } }
+
+/* ===== Tra cứu đơn hàng ===== */
+.lk { max-width: 640px; }
+.lk__wrap { display: grid; gap: 22px; margin-top: 18px; }
+.lk__form, .lk__zalo, .lk__card { display: grid; gap: 12px; padding: 18px; border: 2px solid var(--ink); border-radius: 18px; background: var(--paper); box-shadow: var(--shadow); }
+.lk__zalo { background: var(--sage-soft); }
+.lk__zalo p { margin: 0; }
+.lk__zalo .section__title--sm, .lk__head .section__title--sm { margin: 0; font-size: 22px; }
+.lk__result { display: grid; gap: 16px; }
+.lk__head { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 6px 12px; }
+.lk__cardHead { display: flex; align-items: center; justify-content: space-between; gap: 10px; font-size: 17px; }
+.lk__st { font-size: 13px; font-weight: 800; padding: 4px 10px; border: 2px solid var(--ink); border-radius: 999px; background: var(--off); white-space: nowrap; }
+.lk__card--paid .lk__st, .lk__card--holding .lk__st { background: var(--sage); }
+.lk__card--done .lk__st { background: var(--ink); color: var(--sage); }
+.lk__card--cancelled { opacity: .7; }
+.lk__card--cancelled .lk__st, .lk__card--old .lk__st { border-color: var(--sold); color: var(--sold); }
+.lk__item { display: grid; grid-template-columns: 88px 1fr; gap: 12px; align-items: center; }
+.lk__item img, .lk__noimg { width: 88px; height: 88px; object-fit: cover; border: 2px solid var(--ink); border-radius: 12px; background: var(--sage-soft); display: block; }
+.lk__name { margin: 0 0 4px; font-weight: 800; }
+.lk__item .co__muted { margin: 0; }
+.lk__card .co__muted { margin: 0; }

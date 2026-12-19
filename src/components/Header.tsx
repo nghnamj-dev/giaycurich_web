@@ -23,6 +23,7 @@ export function Header({ lang, t }: { lang: Locale; t: Dict }) {
     ...main,
     { href: `/${lang}/chon-size`, label: t.nav.size },
     { href: `/${lang}/gioi-thieu`, label: t.nav.about },
+    { href: `/${lang}/tra-cuu-don`, label: t.lookup.nav },
     { href: `/${lang}/lien-he`, label: t.nav.contact },
   ];
   const extra = [
