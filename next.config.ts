@@ -10,6 +10,7 @@ const nextConfig: NextConfig = {
   outputFileTracingIncludes: {
     "/api/telegram": ["./public/models/isnet-u8.onnx", "./node_modules/onnxruntime-web/dist/ort-wasm-simd-threaded.{wasm,mjs}", "./node_modules/onnxruntime-web/dist/ort.node.min.js"],
     "/api/cutout": ["./public/models/isnet-u8.onnx", "./node_modules/onnxruntime-web/dist/ort-wasm-simd-threaded.{wasm,mjs}", "./node_modules/onnxruntime-web/dist/ort.node.min.js"],
+    "/api/telegram/batch": ["./public/models/isnet-u8.onnx", "./node_modules/onnxruntime-web/dist/ort-wasm-simd-threaded.{wasm,mjs}", "./node_modules/onnxruntime-web/dist/ort.node.min.js"],
   },
 };
 

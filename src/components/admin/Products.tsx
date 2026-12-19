@@ -368,7 +368,8 @@ function KvImport({ list, onDone }: { list: Row[]; onDone: () => void }) {
     const now = new Date().toISOString();
     for (const it of res.items) {
       const cur = byCode.get(it.code);
-      const base = { name: it.name, size_eu: it.sizeEU, length_cm: it.lengthCm, price: it.price, updated_at: now, ...(it.brand ? { brand: it.brand } : {}) };
+      // imported_at + import_row: nhớ thứ tự dòng của file đợt này, để bot Telegram chia ảnh hàng loạt (6 ảnh/đôi) đúng thứ tự
+      const base = { name: it.name, size_eu: it.sizeEU, length_cm: it.lengthCm, price: it.price, updated_at: now, imported_at: now, import_row: it.row, ...(it.brand ? { brand: it.brand } : {}) };
       const { error } = cur
         ? await sb().from("products").update({ ...base, ...(it.stock === 0 && (cur.status === "available" || cur.status === "held") ? { status: "sold", sold_at: now, locked_until: null } : {}) }).eq("code", it.code)
         : await sb().from("products").insert({ ...base, code: it.code, brand: it.brand, status: "hidden", published_at: now, is_sample: false });
@@ -376,7 +377,7 @@ function KvImport({ list, onDone }: { list: Row[]; onDone: () => void }) {
       else if (cur) { updated++; if (it.stock === 0 && (cur.status === "available" || cur.status === "held")) sold++; }
       else added++;
     }
-    setLog(`Xong: thêm mới ${added} đôi (đang ẩn, chờ ảnh), cập nhật ${updated} đôi${sold ? `, chuyển ${sold} đôi sang Sold vì tồn kho = 0` : ""}.${errs.length ? ` Lỗi: ${errs.join("; ")}` : ""}`);
+    setLog(`Xong: thêm mới ${added} đôi (đang ẩn, chờ ảnh), cập nhật ${updated} đôi${sold ? `, chuyển ${sold} đôi sang Sold vì tồn kho = 0` : ""}.${errs.length ? ` Lỗi: ${errs.join("; ")}` : ""} Gửi ảnh hàng loạt: vào nhóm Telegram nhắn "bắt đầu", gửi ảnh theo đúng thứ tự file (6 ảnh/đôi), rồi nhắn "xong".`);
     setRes(null); setBusy(false); onDone();
   }
 

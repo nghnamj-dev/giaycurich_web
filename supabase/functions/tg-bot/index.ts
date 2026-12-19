@@ -19,6 +19,13 @@ Deno.serve(async (req) => {
 
   const b = await req.json();
   switch (b.action) {
+    // ---- Gửi ảnh hàng loạt: "bắt đầu" → ảnh → "xong", mỗi 6 ảnh = 1 đôi theo thứ tự file KiotViet gần nhất ----
+    case "batch_start": { const { data, error } = await sb.rpc("tg_batch_start", { p_chat: b.chat_id, p_from: b.from_id, p_msg: b.message_id }); return J(error ? { ok: false, error: error.message } : data); }
+    case "batch_done": { const { data, error } = await sb.rpc("tg_batch_done", { p_chat: b.chat_id, p_from: b.from_id }); return J(error ? { ok: false, error: error.message } : data); }
+    case "batch_cancel": { const { data, error } = await sb.rpc("tg_batch_cancel", { p_chat: b.chat_id, p_from: b.from_id }); return J(error ? { ok: false, error: error.message } : data); }
+    case "batch_set_msg": { const { error } = await sb.rpc("tg_batch_set_msg", { p_batch: b.batch_id, p_msg: b.message_id }); return J({ ok: !error }); }
+    case "job_next": { const { data, error } = await sb.rpc("tg_job_next"); return J(error ? { error: error.message } : { job: data }, error ? 500 : 200); }
+    case "job_done": { const { data, error } = await sb.rpc("tg_job_done", { p_id: b.id, p_ok: !!b.ok, p_note: b.note ?? null }); return J(error ? { error: error.message } : data, error ? 500 : 200); }
     case "bank_tx": { // 1 giao dịch SePay (đã kiểm chữ ký ở Vercel) → khớp mã đơn DHxxxx, đủ tiền thì đơn thành "đã trả"
       const { data, error } = await sb.rpc("apply_bank_tx", { p: b.tx });
       return J(error ? { error: error.message } : data, error ? 500 : 200);
