@@ -1,8 +1,8 @@
 "use client";
 /**
- * Tra cứu đơn: khách nhập SĐT + mã đơn DHxxxx → hàm lookup_orders (Supabase) trả về mọi đơn của SĐT đó.
- * Chưa dùng OTP (chủ shop chọn 19/12). Hàm có chặn dò: 8 lần sai / SĐT / giờ.
- * Máy khách nhớ SĐT + mã đơn gần nhất (localStorage "gcr_last_order", Checkout lưu khi đặt) để điền sẵn.
+ * Tra cứu đơn: khách chỉ nhập SĐT → hàm lookup_orders (Supabase) trả về mọi đơn của SĐT đó.
+ * Chưa dùng OTP (chủ shop chọn 19/12), nên không trả về tên/địa chỉ khách. Hàm có giới hạn lượt tra / giờ.
+ * Máy khách nhớ SĐT gần nhất (localStorage "gcr_last_order", Checkout lưu khi đặt) để điền sẵn.
  */
 import { useEffect, useState } from "react";
 import type { Dict, Locale } from "@/lib/i18n";
@@ -14,7 +14,7 @@ import { sbRpc } from "@/lib/supabase";
 type Row = {
   order_no: string; created_at: string; product_code: string; product_name: string; size_eu: number | null;
   price: number; shipping_fee: number; amount: number; paid_amount: number; pay_type: string; delivery: "ship" | "pickup" | "sameday";
-  status: "pending" | "paid" | "holding" | "done" | "cancelled"; pickup_date: string | null; province: string | null; ward: string | null; image: string | null;
+  status: "pending" | "paid" | "holding" | "done" | "cancelled"; pickup_date: string | null; image: string | null;
 };
 
 export const LAST_ORDER_KEY = "gcr_last_order";
@@ -24,7 +24,6 @@ const PENDING_OLD_MIN = 30; // đơn chờ thanh toán quá 30 phút → "chưa 
 export function OrderLookup({ t, lang }: { t: Dict; lang: Locale }) {
   const c = t.lookup;
   const [phone, setPhone] = useState("");
-  const [no, setNo] = useState("");
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState("");
   const [rows, setRows] = useState<Row[] | null>(null);
@@ -32,30 +31,25 @@ export function OrderLookup({ t, lang }: { t: Dict; lang: Locale }) {
   const [checkedAt, setCheckedAt] = useState(0);
 
   useEffect(() => {
-    const q = new URLSearchParams(window.location.search);
-    let saved: { phone?: string; order_no?: string } = {};
+    let saved: { phone?: string } = {};
     try { saved = JSON.parse(localStorage.getItem(LAST_ORDER_KEY) || "{}"); } catch {}
-    const qNo = q.get("ma") || "";
     // eslint-disable-next-line react-hooks/set-state-in-effect
-    setNo(qNo || saved.order_no || "");
-    if (!qNo || qNo === saved.order_no) setPhone(saved.phone || "");
+    if (saved.phone) setPhone(saved.phone);
   }, []);
 
   const submit = async (e: React.FormEvent) => {
     e.preventDefault();
     const p = clean(phone);
-    const n = clean(no).toUpperCase();
     if (!/^0\d{9}$/.test(p)) return setErr(c.errPhone);
-    if (!/^(DH)?\d{1,12}$/.test(n)) return setErr(c.errNo);
     setErr(""); setBusy(true);
     try {
-      const r = await sbRpc<Row[]>("lookup_orders", { p_phone: p, p_order_no: n });
+      const r = await sbRpc<Row[]>("lookup_orders", { p_phone: p });
       if (!r.length) { setErr(c.notFound); return; }
       setRows(r); setShownPhone(p); setCheckedAt(Date.now());
-      try { localStorage.setItem(LAST_ORDER_KEY, JSON.stringify({ phone: p, order_no: n.startsWith("DH") ? n : `DH${n}` })); } catch {}
+      try { localStorage.setItem(LAST_ORDER_KEY, JSON.stringify({ phone: p })); } catch {}
     } catch (ex) {
       const m = ex instanceof Error ? ex.message : "";
-      setErr(m === "too_many_tries" ? c.tooMany : m === "invalid_phone" ? c.errPhone : m === "invalid_order_no" ? c.errNo : c.errServer);
+      setErr(m === "too_many_tries" ? c.tooMany : m === "invalid_phone" ? c.errPhone : c.errServer);
     } finally { setBusy(false); }
   };
 
@@ -68,10 +62,6 @@ export function OrderLookup({ t, lang }: { t: Dict; lang: Locale }) {
           <label className="fld"><span>{c.phone}</span>
             <input value={phone} onChange={(e) => setPhone(e.target.value)} inputMode="tel" autoComplete="tel" placeholder="09xx xxx xxx" required />
           </label>
-          <label className="fld"><span>{c.orderNo}</span>
-            <input value={no} onChange={(e) => setNo(e.target.value)} autoCapitalize="characters" autoComplete="off" placeholder={c.orderNoPh} required />
-          </label>
-          <p className="co__muted lk__forgot">{c.forgot}</p>
           {err && <p className="co__err" role="alert">{err}</p>}
           <button className="btn btn--dark" type="submit" disabled={busy}>{busy ? c.searching : c.submit}</button>
         </form>
@@ -111,7 +101,7 @@ export function OrderLookup({ t, lang }: { t: Dict; lang: Locale }) {
                   {!done && remain > 0 && <><dt>{c.remain}</dt><dd>{vnd(remain)}</dd></>}
                   <dt>{c.receive}</dt>
                   <dd>{c[o.delivery]}{o.delivery === "pickup" && o.pickup_date ? <small> · {c.pickupOn} {o.pickup_date.split("-").reverse().join("/")}</small>
-                    : o.province ? <small> · {[o.ward, o.province].filter(Boolean).join(", ")}</small> : null}</dd>
+                    : null}</dd>
                 </dl>
                 {old && <p className="co__muted">{c.pendingOldNote}</p>}
               </article>
