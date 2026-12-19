@@ -29,7 +29,9 @@ export function Products({ role }: { role: Role }) {
   const [bulk, setBulk] = useState<string[]>([]);
 
   const load = useCallback(async () => {
-    const { data, error } = await sb().from("products").select("*").order("published_at", { ascending: false });
+    const { data, error } = await sb().from("products").select("*")
+      // file KiotViet nhập gần nhất lên đầu, trong mỗi file theo đúng thứ tự dòng; đôi thêm tay (không qua file) xếp sau, mới nhất trước
+      .order("imported_at", { ascending: false, nullsFirst: false }).order("import_row", { ascending: true }).order("published_at", { ascending: false });
     if (error) setMsg(`Lỗi tải giày: ${error.message}`); else setList(data as Row[]);
   }, []);
   useEffect(() => { load(); }, [load]);
