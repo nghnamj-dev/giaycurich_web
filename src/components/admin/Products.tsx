@@ -164,6 +164,26 @@ export function Products({ role }: { role: Role }) {
     if (error) setMsg(error.message); else { setMsg(`Đã xóa ${codes.length} đôi mẫu.`); load(); }
   }
 
+  // Chủ shop xoá TẤT CẢ giày (để nhập lại file KiotViet từ đầu). Đôi đang có đơn chưa xong được giữ lại.
+  async function removeAll() {
+    const typed = prompt(`XÓA TẤT CẢ ${list.length} đôi giày khỏi web, kèm toàn bộ ảnh của chúng. Không hoàn tác được!\n(Đôi đang có đơn chờ trả / giữ giày / đã trả sẽ được giữ lại. Lịch sử đơn hàng vẫn còn.)\n\nGõ đúng chữ XOA HET rồi bấm OK để xóa:`);
+    if (typed == null) return;
+    if (typed.trim().toUpperCase() !== "XOA HET") { setMsg("Chưa xóa gì: phải gõ đúng chữ XOA HET."); return; }
+    setMsg("Đang xóa…");
+    const { data, error } = await sb().rpc("owner_delete_all_products", { p_confirm: "XOA HET" });
+    if (error) { setMsg(`Lỗi: ${error.message}`); return; }
+    const { deleted, kept } = data as { deleted: string[]; kept: string[] };
+    // dọn ảnh trong kho ảnh (mỗi đôi 1 thư mục theo mã)
+    let files = 0;
+    for (const code of deleted) {
+      const { data: objs } = await sb().storage.from("products").list(code, { limit: 100 });
+      const paths = (objs ?? []).map((o) => `${code}/${o.name}`);
+      if (paths.length && !(await sb().storage.from("products").remove(paths)).error) files += paths.length;
+    }
+    setMsg(`Đã xóa ${deleted.length} đôi giày và ${files} ảnh.${kept.length ? ` Giữ lại ${kept.length} đôi đang có đơn chưa xong: ${kept.join(", ")}.` : ""}`);
+    load();
+  }
+
   return (
     <section>
       <div className="adm-bar">
@@ -173,7 +193,7 @@ export function Products({ role }: { role: Role }) {
       </div>
 
       <details className="adm-tools">
-        <summary>Công cụ: nhập file KiotViet · up ảnh hàng loạt từ máy tính</summary>
+        <summary>Công cụ: nhập file KiotViet · up ảnh hàng loạt từ máy tính{role === "owner" ? " · xóa tất cả giày" : ""}</summary>
       <div className="adm-card adm-bulk">
         <b>Up ảnh hàng loạt</b>
         <p>Đặt tên ảnh theo mã hàng KiotViet: <code>HH000026_1.jpg</code>, <code>HH000026_2.jpg</code>… (ảnh _1 là ảnh bìa). Chọn nhiều ảnh của nhiều đôi cùng lúc, web tự nén và gắn đúng đôi. Ảnh mới sẽ <b>thay</b> ảnh cũ của đôi đó.</p>
@@ -182,6 +202,13 @@ export function Products({ role }: { role: Role }) {
       </div>
 
       <KvImport list={list} onDone={load} />
+      {role === "owner" && list.length > 0 && (
+        <div className="adm-card adm-bulk">
+          <b>Xóa tất cả giày</b>
+          <p>Xóa hết {list.length} mã giày và ảnh trên web (vd. để nhập lại file KiotViet từ đầu). Không hoàn tác được. Đôi đang có đơn chưa xong sẽ được giữ lại; lịch sử đơn hàng vẫn còn.</p>
+          <button className="adm-link adm-link--red" onClick={removeAll}>🗑 Xóa tất cả giày…</button>
+        </div>
+      )}
       </details>
 
       {role === "owner" && samples > 0 && (
