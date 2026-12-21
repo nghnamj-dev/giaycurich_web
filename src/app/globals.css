@@ -648,9 +648,15 @@ button { cursor: pointer; }
 .theme-btn svg { display: block; }
 /* hiệu ứng đổi sáng/tối: tắt hiệu ứng mờ mặc định, để vòng tròn lan ra (ThemeToggle.tsx) */
 ::view-transition-old(root), ::view-transition-new(root) { animation: none; mix-blend-mode: normal; }
+/* máy bật giảm chuyển động: mờ dần nhẹ thay cho vòng tròn */
+html.theme-vt-fade::view-transition-old(root) { animation: themeFadeOut .4s ease both; }
+html.theme-vt-fade::view-transition-new(root) { animation: themeFadeIn .4s ease both; }
+@keyframes themeFadeOut { to { opacity: 0; } }
+@keyframes themeFadeIn { from { opacity: 0; } }
+/* trình duyệt cũ: màu chuyển dần */
+html.theme-fading, html.theme-fading * { transition: background-color .45s ease, color .45s ease, border-color .45s ease, box-shadow .45s ease !important; }
 .theme-btn svg { animation: themeIcon .45s cubic-bezier(.2,.8,.2,1); }
 @keyframes themeIcon { from { transform: rotate(-90deg) scale(.4); opacity: 0; } }
-@media (prefers-reduced-motion: reduce) { .theme-btn svg { animation: none; } }
 .theme-btn__sun, html[data-theme="dark"] .theme-btn__moon { display: none !important; }
 html[data-theme="dark"] .theme-btn__sun { display: block !important; }
 

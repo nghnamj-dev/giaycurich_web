@@ -14,14 +14,23 @@ export function ThemeToggle({ lang }: { lang: Locale }) {
       try { localStorage.setItem("theme", next); } catch {}
     };
     // Hiệu ứng nhẹ: màu mới lan ra thành vòng tròn từ chính nút vừa bấm.
-    // Trình duyệt cũ hoặc máy bật "giảm chuyển động" thì đổi ngay, không hiệu ứng.
+    // Máy bật "giảm chuyển động" (Windows: tắt Animation effects): mờ dần thay vì vòng tròn.
+    // Trình duyệt không hỗ trợ View Transitions: màu chuyển dần trong 0,45 giây.
     const reduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-    if (reduce || typeof document.startViewTransition !== "function") { apply(); return; }
+    if (typeof document.startViewTransition !== "function") {
+      root.classList.add("theme-fading");
+      apply();
+      window.setTimeout(() => root.classList.remove("theme-fading"), 500);
+      return;
+    }
+    if (reduce) root.classList.add("theme-vt-fade");
     const r = e.currentTarget.getBoundingClientRect();
     const x = r.left + r.width / 2;
     const y = r.top + r.height / 2;
     const radius = Math.hypot(Math.max(x, window.innerWidth - x), Math.max(y, window.innerHeight - y));
     const vt = document.startViewTransition(apply);
+    vt.finished.finally(() => root.classList.remove("theme-vt-fade"));
+    if (reduce) return;
     vt.ready.then(() => {
       root.animate(
         { clipPath: [`circle(0px at ${x}px ${y}px)`, `circle(${radius}px at ${x}px ${y}px)`] },
