@@ -8,7 +8,6 @@ import { site } from "@/config/site";
 import { Header } from "@/components/Header";
 import { Footer } from "@/components/Footer";
 import { FloatingContact } from "@/components/FloatingContact";
-import { themeInitScript } from "@/lib/theme";
 
 const script = Pacifico({ subsets: ["latin", "vietnamese"], weight: "400", display: "swap", variable: "--script" });
 const font = Be_Vietnam_Pro({ subsets: ["latin", "vietnamese"], weight: ["400", "500", "600", "700", "800"], display: "swap", variable: "--font" });
@@ -37,10 +36,7 @@ export default async function LangLayout({ children, params }: LayoutProps<"/[la
   if (!hasLocale(lang)) notFound();
   const t = getDict(lang);
   return (
-    <html lang={lang} className={`${font.variable} ${script.variable}`} suppressHydrationWarning>
-      <head>
-        <script dangerouslySetInnerHTML={{ __html: themeInitScript }} />
-      </head>
+    <html lang={lang} className={`${font.variable} ${script.variable}`}>
       <body>
         <Suspense fallback={<div className="header" />}>
           <Header lang={lang} t={t} />

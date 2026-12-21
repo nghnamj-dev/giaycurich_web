@@ -3,7 +3,6 @@ import Link from "next/link";
 import { usePathname, useSearchParams } from "next/navigation";
 import { useEffect, useState } from "react";
 import { Logo } from "./Logo";
-import { ThemeToggle } from "./ThemeToggle";
 import type { Dict, Locale } from "@/lib/i18n";
 
 export function Header({ lang, t }: { lang: Locale; t: Dict }) {
@@ -46,7 +45,6 @@ export function Header({ lang, t }: { lang: Locale; t: Dict }) {
         </div>
         <Link href={`/${lang}`} className="header__logo" aria-label="Giày Cũ Rích"><Logo /></Link>
         <div className="header__tools">
-          <ThemeToggle lang={lang} />
           <LangSwitch lang={lang} />
         </div>
       </div>
