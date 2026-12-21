@@ -639,3 +639,50 @@ button { cursor: pointer; }
 .lk__trackBtn code { font-size: 17px; font-weight: 800; letter-spacing: .03em; word-break: break-all; }
 .lk__trackBtn b { flex: none; padding: 4px 12px; border-radius: 999px; background: var(--ink); color: var(--sage); font-size: 13px; }
 .lk__trackBtn:active { transform: translateY(1px); }
+
+/* ===== Nút sáng / tối (cạnh VI/EN) ===== */
+.header__tools { display: flex; align-items: center; gap: 8px; }
+.theme-btn { display: grid; place-items: center; width: 34px; height: 34px; padding: 0; border: 2px solid var(--ink); border-radius: 50%; background: var(--paper); color: var(--ink); transition: transform .15s, box-shadow .15s, background .15s; }
+.theme-btn:hover { transform: translate(-1px, -1px); box-shadow: 2px 2px 0 var(--ink); }
+.theme-btn svg { display: block; }
+.theme-btn__sun, html[data-theme="dark"] .theme-btn__moon { display: none !important; }
+html[data-theme="dark"] .theme-btn__sun { display: block !important; }
+
+/* ===== Giao diện tối ===== */
+html[data-theme="dark"] {
+  color-scheme: dark;
+  --sage-dark: #c9d6bc;
+  --sage-soft: #26301f;
+  --off: #121512;
+  --paper: #1c211b;
+  --ink: #ece9df;
+  --ink-2: #d3d6cc;
+  --muted: #a3a89e;
+  --line: #333a31;
+}
+/* chữ viết tay logo: bản đen → trắng */
+html[data-theme="dark"] .header .logo { filter: invert(1); }
+html[data-theme="dark"] .theme-btn { color: #f3c46b; }
+/* các khối nền sage / tối riêng: giữ màu chữ như bản sáng cho dễ đọc */
+html[data-theme="dark"] :is(.hero, .wall, .btn--sage, .sizetable th, .co__steps li.is-on b, .co__check, .section__title .script, .card__sizes b, .pill--new, .filter-btn, .specs__big, .how__n, .steps span, .lk__card--paid .lk__st, .lk__card--holding .lk__st) {
+  --ink: #161a16; --ink-2: #2b302a; --off: #f7f5ef; --paper: #ffffff; --muted: #62675f; --sage-soft: #e3e9dc; --line: #e2dfd6;
+  color: var(--ink);
+}
+html[data-theme="dark"] .wall { color: inherit; }
+html[data-theme="dark"] .wall { border-color: #3a4436; box-shadow: none; }
+html[data-theme="dark"] :is(.finder, .footer) { background: #0a0c0a; color: #e6e8e1; border-top: 1px solid var(--line); }
+html[data-theme="dark"] .footer { color: #cfd2c9; }
+html[data-theme="dark"] .finder .section__title--light { color: var(--ink); }
+html[data-theme="dark"] .finder .section__title--light .script { color: #161a16; }
+html[data-theme="dark"] .finder__form { background: var(--paper); }
+html[data-theme="dark"] .finder__row input { background: var(--off); color: var(--ink); }
+html[data-theme="dark"] .hero { border-bottom-color: #0a0c0a; }
+/* nút / ô đang chọn: nền sage, chữ đậm */
+html[data-theme="dark"] :is(.btn--dark, .lang a.is-on, .co__timer b, .seg button.is-on, .filter-btn__n, .chip.is-on, .gallery__count, .toast, .lk__card--done .lk__st, .lk__trackBtn b, .fab__btn) { background: var(--sage); color: #121512; }
+html[data-theme="dark"] .fab__btn { border-color: #121512; box-shadow: 4px 4px 0 #000; }
+html[data-theme="dark"] .card__status { background: rgba(18,21,18,.9); }
+html[data-theme="dark"] .card__status--locked, html[data-theme="dark"] .notice--locked { color: #f3c46b; }
+html[data-theme="dark"] .sizetable tbody tr:hover { background: #33402b; }
+html[data-theme="dark"] .ph-tile { background: repeating-linear-gradient(45deg, #26301f, #26301f 10px, #1f281a 10px, #1f281a 20px); }
+html[data-theme="dark"] .co__backdrop, html[data-theme="dark"] .sheet__backdrop { background: rgba(0,0,0,.7); }
+html[data-theme="dark"] .hero .btn--dark { background: var(--ink); color: var(--sage); }
