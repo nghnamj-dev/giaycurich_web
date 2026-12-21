@@ -537,6 +537,7 @@ button { cursor: pointer; }
   .hero { padding-top: 60px; padding-bottom: 60px; } /* bỏ hàng số liệu: chừa khoảng thở dưới nút và logo */
   .hero__inner { grid-template-columns: 1.1fr 1fr; }
   .hero__stack { height: 440px; }
+  .tiger--stack { bottom: -56px; left: -50px; } /* hạ bé hổ xuống khoảng trống dưới, không che logo GCR */
   .hero__badge { width: 430px; }
   .hero__card { width: 250px; }
   .hero__card:nth-child(1) { left: 4%; top: 30px; }
@@ -645,6 +646,11 @@ button { cursor: pointer; }
 .theme-btn { display: grid; place-items: center; width: 34px; height: 34px; padding: 0; border: 2px solid var(--ink); border-radius: 50%; background: var(--paper); color: var(--ink); transition: transform .15s, box-shadow .15s, background .15s; }
 .theme-btn:hover { transform: translate(-1px, -1px); box-shadow: 2px 2px 0 var(--ink); }
 .theme-btn svg { display: block; }
+/* hiệu ứng đổi sáng/tối: tắt hiệu ứng mờ mặc định, để vòng tròn lan ra (ThemeToggle.tsx) */
+::view-transition-old(root), ::view-transition-new(root) { animation: none; mix-blend-mode: normal; }
+.theme-btn svg { animation: themeIcon .45s cubic-bezier(.2,.8,.2,1); }
+@keyframes themeIcon { from { transform: rotate(-90deg) scale(.4); opacity: 0; } }
+@media (prefers-reduced-motion: reduce) { .theme-btn svg { animation: none; } }
 .theme-btn__sun, html[data-theme="dark"] .theme-btn__moon { display: none !important; }
 html[data-theme="dark"] .theme-btn__sun { display: block !important; }
 

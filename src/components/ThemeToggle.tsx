@@ -6,11 +6,28 @@ import type { Locale } from "@/lib/i18n";
  * Lựa chọn được nhớ trên máy khách (localStorage "theme"); icon đổi theo CSS (html[data-theme]).
  */
 export function ThemeToggle({ lang }: { lang: Locale }) {
-  const toggle = () => {
+  const toggle = (e: React.MouseEvent<HTMLButtonElement>) => {
     const root = document.documentElement;
     const next = root.dataset.theme === "dark" ? "light" : "dark";
-    root.dataset.theme = next;
-    try { localStorage.setItem("theme", next); } catch {}
+    const apply = () => {
+      root.dataset.theme = next;
+      try { localStorage.setItem("theme", next); } catch {}
+    };
+    // Hiệu ứng nhẹ: màu mới lan ra thành vòng tròn từ chính nút vừa bấm.
+    // Trình duyệt cũ hoặc máy bật "giảm chuyển động" thì đổi ngay, không hiệu ứng.
+    const reduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    if (reduce || typeof document.startViewTransition !== "function") { apply(); return; }
+    const r = e.currentTarget.getBoundingClientRect();
+    const x = r.left + r.width / 2;
+    const y = r.top + r.height / 2;
+    const radius = Math.hypot(Math.max(x, window.innerWidth - x), Math.max(y, window.innerHeight - y));
+    const vt = document.startViewTransition(apply);
+    vt.ready.then(() => {
+      root.animate(
+        { clipPath: [`circle(0px at ${x}px ${y}px)`, `circle(${radius}px at ${x}px ${y}px)`] },
+        { duration: 650, easing: "cubic-bezier(.4, 0, .2, 1)", pseudoElement: "::view-transition-new(root)" },
+      );
+    }).catch(() => {});
   };
   const label = lang === "vi" ? "Đổi giao diện sáng / tối" : "Toggle light / dark mode";
   return (
