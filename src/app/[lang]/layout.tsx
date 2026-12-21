@@ -1,5 +1,5 @@
 import type { Metadata, Viewport } from "next";
-import { Mulish, Pacifico } from "next/font/google";
+import { Nunito, Pacifico } from "next/font/google";
 import { notFound } from "next/navigation";
 import { Suspense } from "react";
 import "../globals.css";
@@ -11,7 +11,7 @@ import { FloatingContact } from "@/components/FloatingContact";
 
 const script = Pacifico({ subsets: ["latin", "vietnamese"], weight: "400", display: "swap", variable: "--script" });
 // chữ chính: Mulish (nét thẳng, cứng hơn Be Vietnam Pro)
-const font = Mulish({ subsets: ["latin", "vietnamese"], weight: ["400", "500", "600", "700", "800", "900"], display: "swap", variable: "--font" });
+const font = Nunito({ subsets: ["latin", "vietnamese"], weight: ["400", "500", "600", "700", "800", "900"], display: "swap", variable: "--font" });
 
 export const viewport: Viewport = { themeColor: "#9CAF88", width: "device-width", initialScale: 1 };
 

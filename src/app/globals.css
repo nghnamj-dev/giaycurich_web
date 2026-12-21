@@ -15,7 +15,7 @@
   --radius: 22px;
   --shadow: 4px 4px 0 var(--ink);
   --shadow-lg: 7px 7px 0 var(--ink);
-  --font-body: var(--font), "Mulish", system-ui, sans-serif;
+  --font-body: var(--font), "Nunito", system-ui, sans-serif;
   --font-script: var(--script), "Pacifico", cursive;
 }
 
