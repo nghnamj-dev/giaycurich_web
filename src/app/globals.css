@@ -708,9 +708,8 @@ html[data-theme="dark"] .hero .btn--dark { background: var(--ink); color: var(--
 .wall {
   --wall-ink: #2a231d;
   background:
-    radial-gradient(70% 45% at 50% 0%, rgba(255,246,228,.55), transparent 70%),
-    repeating-linear-gradient(118deg, rgba(255,250,240,0) 0 120px, rgba(255,250,240,.07) 120px 180px, rgba(255,250,240,0) 180px 320px),
-    linear-gradient(180deg, #e2d3bb 0%, #d6c3a6 55%, #c9b393 100%);
+    radial-gradient(70% 45% at 50% 0%, rgba(255,240,215,.28), transparent 70%),
+    linear-gradient(180deg, #bda383 0%, #ad9272 55%, #9c8262 100%);
   box-shadow: inset 0 14px 28px -10px rgba(70,48,28,.45), inset 0 0 70px rgba(90,62,36,.28), var(--shadow-lg);
 }
 html[data-theme="dark"] .wall { border-color: #5a4a3c; box-shadow: inset 0 14px 28px -10px rgba(70,48,28,.45), inset 0 0 70px rgba(90,62,36,.28); }
@@ -723,9 +722,9 @@ html[data-theme="dark"] .wall { border-color: #5a4a3c; box-shadow: inset 0 14px 
     radial-gradient(ellipse 36% 75% at 50% 0%, rgba(255,250,236,1), rgba(var(--glow),.35) 45%, transparent 100%); }
 /* bóng đổ dưới đế để giày trắng không chìm vào nền be */
 .wall .shelf__shoe { filter: drop-shadow(0 7px 5px rgba(60,40,22,.38)) drop-shadow(0 1px 1px rgba(40,28,16,.5)); }
-.wall .shelf__size { color: rgba(42,35,29,.68); }
+.wall .shelf__size { color: rgba(42,35,29,.8); }
 .wall .shelf__size b { color: var(--wall-ink); background: rgba(156,175,136,.45); border-color: #6f8560; }
-.wall .shelf__price { color: #4d6340; }
+.wall .shelf__price { color: #2f3d28; }
 .wall .shelf__status { color: #b8392c; border-color: #b8392c; background: rgba(255,250,240,.88); }
 .wall .shelf__status--locked { color: #9a6608; border-color: #c48a1c; }
 .wall .shelf__status--held { color: #3f4d37; border-color: #6f8560; }
@@ -733,11 +732,11 @@ html[data-theme="dark"] .wall { border-color: #5a4a3c; box-shadow: inset 0 14px 
 .wall .shelf.is-sold .shelf__price { color: rgba(42,35,29,.45); }
 .wall .shelf.is-lit::after, .wall .shelf:focus-visible::after { background: #fff6dc; box-shadow: 0 0 10px 3px rgba(255,236,190,.95), 0 0 28px 10px rgba(255,226,170,.5); }
 .wall .shelf.is-lit .shelf__shoe, .wall .shelf:focus-visible .shelf__shoe { filter: drop-shadow(0 0 18px rgba(255,244,220,.9)) drop-shadow(0 18px 10px rgba(60,40,22,.4)); }
-.wall .shelf.is-lit .shelf__price, .wall .shelf:focus-visible .shelf__price { color: #2f3d28; }
+.wall .shelf.is-lit .shelf__price, .wall .shelf:focus-visible .shelf__price { color: #1d2618; }
 @media (hover: hover) {
   .wall .shelf:hover::after { background: #fff6dc; box-shadow: 0 0 10px 3px rgba(255,236,190,.95), 0 0 28px 10px rgba(255,226,170,.5); }
   .wall .shelf:hover .shelf__shoe { filter: drop-shadow(0 0 18px rgba(255,244,220,.9)) drop-shadow(0 18px 10px rgba(60,40,22,.4)); }
-  .wall .shelf:hover .shelf__price { color: #2f3d28; }
+  .wall .shelf:hover .shelf__price { color: #1d2618; }
   .wall .shelf.is-sold:hover .shelf__shoe { filter: grayscale(1) brightness(.9); }
 }
 /* bản thử: kệ sáng màu kem như ảnh mẫu (mở link có ?ke=sang) */
