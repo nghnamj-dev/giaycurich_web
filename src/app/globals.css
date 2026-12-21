@@ -15,7 +15,7 @@
   --radius: 22px;
   --shadow: 4px 4px 0 var(--ink);
   --shadow-lg: 7px 7px 0 var(--ink);
-  --font-body: var(--font), "Be Vietnam Pro", system-ui, sans-serif;
+  --font-body: var(--font), "Mulish", system-ui, sans-serif;
   --font-script: var(--script), "Pacifico", cursive;
 }
 
@@ -640,3 +640,7 @@ button { cursor: pointer; }
 .lk__trackBtn code { font-size: 17px; font-weight: 800; letter-spacing: .03em; word-break: break-all; }
 .lk__trackBtn b { flex: none; padding: 4px 12px; border-radius: 999px; background: var(--ink); color: var(--sage); font-size: 13px; }
 .lk__trackBtn:active { transform: translateY(1px); }
+
+/* ===== Khung vuông (bỏ bo góc): thẻ giày, nút size, Size EU/cm, Bộ lọc, sắp xếp ===== */
+.card, .card__go, .card__sizes b,
+.seg, .seg button, .filter-btn, .filter-btn__n, .chip, .sort { border-radius: 0; }
