@@ -46,7 +46,7 @@ export async function runBatch(budgetMs: number): Promise<{ processed: number; m
       await reply(d.chat_id,
         `✅ Xong đợt: đã up ${d.done}/${d.total} đôi lên web, ảnh đầu mỗi đôi đã tách nền${nc.length ? ` (trừ ${nc.join(", ")}: web sẽ tự thử lại)` : ""}.` +
         (d.failed ? `\n⚠️ Up lỗi ${d.failed} đôi: ${d.failed_codes.join(", ")}. Gửi lại riêng từng đôi: 6 ảnh rồi nhắn mã.` : "") +
-        `\n${site()}/vi#kho-giay`, d.start_msg);
+        `\n${site()}/vi/kho-giay`, d.start_msg);
     }
   }
   return { processed, more: true };

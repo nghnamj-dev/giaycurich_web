@@ -1,10 +1,8 @@
 import Link from "next/link";
-import { Suspense } from "react";
 import { notFound } from "next/navigation";
 import { getDict, hasLocale } from "@/lib/i18n";
 import { getNewArrivals, getProducts } from "@/lib/data";
 import { ProductCard } from "@/components/ProductCard";
-import { ShopBrowser } from "@/components/ShopBrowser";
 import { Title } from "@/components/Title";
 import { SizeFinder } from "@/components/SizeFinder";
 
@@ -50,7 +48,7 @@ export default async function Home({ params }: PageProps<"/[lang]">) {
           <div className="container">
             <div className="section__head">
               <div><p className="eyebrow">{t.newArrivals.eyebrow}</p><Title text={t.newArrivals.title} /></div>
-              <Link href={`/${lang}?sort=new#kho-giay`} className="link-arrow">{t.newArrivals.seeAll} →</Link>
+              <Link href={`/${lang}/kho-giay?sort=new`} className="link-arrow">{t.newArrivals.seeAll} →</Link>
             </div>
             <div className="rail">
               {fresh.map((p) => <ProductCard key={p.code} p={p} lang={lang} t={t} />)}
@@ -66,17 +64,6 @@ export default async function Home({ params }: PageProps<"/[lang]">) {
             <p>{t.finder.lead}</p>
           </div>
           <SizeFinder cms={[...new Set(products.map((p) => p.lengthCm))]} t={t} />
-        </div>
-      </section>
-
-      <section className="section section--tight" id="kho-giay">
-        <div className="container">
-          <div className="section__head">
-            <div><p className="eyebrow">{t.shop.eyebrow}</p><Title text={t.shop.title} /></div>
-          </div>
-          <Suspense fallback={<div className="wall wall--loading" />}>
-            <ShopBrowser products={products} lang={lang} t={t} />
-          </Suspense>
         </div>
       </section>
 
