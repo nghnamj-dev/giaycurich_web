@@ -468,12 +468,8 @@ button { cursor: pointer; }
 .shelf__stage { position: relative; display: grid; place-items: end center; aspect-ratio: 16 / 9; padding: 0 6px; }
 .shelf__shoe { width: 92%; height: 100%; object-fit: contain; object-position: center bottom;
   filter: drop-shadow(0 6px 6px rgba(0,0,0,.45)); transition: transform .4s cubic-bezier(.2,.8,.2,1), filter .4s; }
-.shelf__ledge { display: block; height: 10px; margin: 2px 4% 0; border-radius: 2px;
-  /* kệ gỗ tối (vân gỗ nằm ngang + cạnh trên bắt sáng nhẹ) */
-  background:
-    linear-gradient(180deg, rgba(255,226,196,.22) 0 1px, transparent 1px 100%),
-    linear-gradient(90deg, #3a2f29 0%, #463830 22%, #33291f 47%, #4a3b33 71%, #382d27 100%);
-  box-shadow: 0 1px 0 rgba(0,0,0,.5), 0 10px 18px -6px rgba(0,0,0,.65); transition: box-shadow .35s, filter .35s; }
+.shelf__ledge { display: block; height: 7px; margin: 2px 4% 0; border-radius: 2px;
+  background: linear-gradient(180deg, rgba(247,245,239,.28), rgba(247,245,239,.08)); box-shadow: 0 1px 0 rgba(0,0,0,.4), 0 10px 18px -6px rgba(0,0,0,.6); transition: box-shadow .35s, background .35s; }
 .shelf__info { display: flex; flex-direction: column; gap: 1px; padding: 10px 6px 4px; text-align: center; }
 .shelf__size { font-size: 12px; color: rgba(247,245,239,.7); }
 .shelf__size b { color: var(--off); font-weight: 800; background: rgba(156,175,136,.28); border: 1px solid rgba(156,175,136,.7); border-radius: 6px; padding: 0 6px; white-space: nowrap; }
@@ -492,7 +488,7 @@ button { cursor: pointer; }
 .shelf.is-lit::after, .shelf:focus-visible::after { background: #fffaf0; box-shadow: 0 0 10px 3px rgba(255,250,236,.9), 0 0 26px 8px rgba(255,250,236,.35); }
 .shelf.is-lit .shelf__shoe, .shelf:focus-visible .shelf__shoe { transform: translateY(-10px) scale(1.06);
   filter: drop-shadow(0 0 14px rgba(var(--glow),.75)) drop-shadow(0 0 32px rgba(var(--glow),.35)) drop-shadow(0 16px 10px rgba(0,0,0,.45)); }
-.shelf.is-lit .shelf__ledge, .shelf:focus-visible .shelf__ledge { filter: brightness(1.45) saturate(1.1); box-shadow: 0 -2px 10px 0 rgba(255,236,200,.45), 0 0 16px 2px rgba(var(--glow),.35), 0 10px 18px -6px rgba(0,0,0,.6); }
+.shelf.is-lit .shelf__ledge, .shelf:focus-visible .shelf__ledge { background: linear-gradient(180deg, #f7f5ef, rgba(214,232,190,.5)); box-shadow: 0 0 16px 2px rgba(var(--glow),.6), 0 10px 18px -6px rgba(0,0,0,.6); }
 .shelf.is-lit .shelf__price, .shelf:focus-visible .shelf__price { color: #d6e8be; }
 /* chỉ máy có chuột mới sáng theo hover (tránh "kẹt sáng" sau khi chạm trên điện thoại) */
 @media (hover: hover) {
@@ -500,7 +496,7 @@ button { cursor: pointer; }
   .shelf:hover::after { background: #fffaf0; box-shadow: 0 0 10px 3px rgba(255,250,236,.9), 0 0 26px 8px rgba(255,250,236,.35); }
   .shelf:hover .shelf__shoe { transform: translateY(-10px) scale(1.06);
     filter: drop-shadow(0 0 14px rgba(var(--glow),.75)) drop-shadow(0 0 32px rgba(var(--glow),.35)) drop-shadow(0 16px 10px rgba(0,0,0,.45)); }
-  .shelf:hover .shelf__ledge { filter: brightness(1.45) saturate(1.1); box-shadow: 0 -2px 10px 0 rgba(255,236,200,.45), 0 0 16px 2px rgba(var(--glow),.35), 0 10px 18px -6px rgba(0,0,0,.6); }
+  .shelf:hover .shelf__ledge { background: linear-gradient(180deg, #f7f5ef, rgba(214,232,190,.5)); box-shadow: 0 0 16px 2px rgba(var(--glow),.6), 0 10px 18px -6px rgba(0,0,0,.6); }
   .shelf:hover .shelf__price { color: #d6e8be; }
   .shelf.is-sold:hover .shelf__shoe { filter: grayscale(1) brightness(.75); }
 }
@@ -587,7 +583,7 @@ button { cursor: pointer; }
   .shelf::after { width: 24px; height: 3px; margin-left: -12px; }
   .shelf__stage { padding: 0 2px; }
   .shelf__shoe { width: 100%; }
-  .shelf__ledge { height: 6px; margin-inline: 3%; }
+  .shelf__ledge { height: 4px; margin-inline: 3%; }
   .shelf__info { padding: 6px 2px 2px; }
   .shelf__size { font-size: 10.5px; white-space: nowrap; }
   .shelf__size b { padding: 0 4px; border-radius: 4px; }
@@ -737,10 +733,3 @@ html[data-theme="dark"] .wall { border-color: #5a4a3c; box-shadow: inset 0 14px 
   .wall .shelf:hover .shelf__price { color: #d6e8be; }
   .wall .shelf.is-sold:hover .shelf__shoe { filter: grayscale(1) brightness(.75); }
 }
-/* kệ gỗ trên tường gỗ: đậm hơn tường + cạnh trên bắt sáng để vẫn tách ra */
-.wall .shelf__ledge { background:
-    linear-gradient(180deg, rgba(255,226,196,.35) 0 1px, transparent 1px 100%),
-    linear-gradient(90deg, #241c18 0%, #2e241f 22%, #211915 47%, #30251f 71%, #241c18 100%);
-  box-shadow: 0 1px 0 rgba(0,0,0,.6), 0 10px 18px -6px rgba(0,0,0,.75); }
-/* bản thử: kệ sáng màu kem như ảnh mẫu (mở link có ?ke=sang) */
-html[data-shelf="light"] .wall .shelf__ledge { background: linear-gradient(180deg, #fffaf1 0%, #efe5d4 70%, #dccfb9 100%); box-shadow: 0 1px 0 rgba(120,95,65,.35), 0 10px 14px -6px rgba(70,48,28,.45); }
