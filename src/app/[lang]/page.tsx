@@ -1,10 +1,11 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { getDict, hasLocale } from "@/lib/i18n";
-import { getNewArrivals, getProducts } from "@/lib/data";
+import { getNewArrivals } from "@/lib/data";
 import { ProductCard } from "@/components/ProductCard";
 import { Title } from "@/components/Title";
-import { SizeFinder } from "@/components/SizeFinder";
+import { SizeGuide } from "@/components/SizeGuide";
+import { getPage } from "@/data/pages";
 
 export const dynamic = "force-dynamic"; // giai đoạn 2: dữ liệu từ Supabase, luôn mới
 
@@ -12,7 +13,8 @@ export default async function Home({ params }: PageProps<"/[lang]">) {
   const { lang } = await params;
   if (!hasLocale(lang)) notFound();
   const t = getDict(lang);
-  const [products, fresh] = await Promise.all([getProducts(), getNewArrivals()]);
+  const fresh = await getNewArrivals();
+  const size = getPage("chon-size");
 
   return (
     <>
@@ -57,13 +59,11 @@ export default async function Home({ params }: PageProps<"/[lang]">) {
         </section>
       )}
 
-      <section className="finder" id="tim-size">
-        <div className="container finder__inner">
-          <div>
-            <Title text={t.finder.title} className="section__title--light" />
-            <p>{t.finder.lead}</p>
-          </div>
-          <SizeFinder cms={[...new Set(products.map((p) => p.lengthCm))]} t={t} />
+      <section className="section" id="chon-size">
+        <div className="container prose">
+          <Title text={size?.title[lang] ?? ""} />
+          {size?.intro[lang] && <p className="lead">{size.intro[lang]}</p>}
+          <SizeGuide lang={lang} />
         </div>
       </section>
 
