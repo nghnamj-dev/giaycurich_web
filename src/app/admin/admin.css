@@ -117,3 +117,26 @@
 .adm-phone__row img.is-cover { outline: 3px solid var(--ink); outline-offset: -3px; }
 .adm-track { display: grid; grid-template-columns: auto 1fr; align-items: center; gap: 8px; font-size: 13px; font-weight: 700; }
 .adm-track input { width: 100%; font-size: 14px !important; }
+
+/* Tab Đăng Instagram */
+.adm-ig-acc ul { list-style: none; padding: 0; margin: 8px 0 0; display: grid; gap: 6px; }
+.adm-ig-acc ol { padding-left: 18px; }
+.adm-ig-tpl { display: grid; gap: 4px; font-size: 13px; font-weight: 700; margin: 10px 0; }
+.adm-ig-tpl textarea { width: 100%; font-size: 15px !important; line-height: 1.45; }
+.adm-ig-head { margin-bottom: 8px; align-items: center; }
+.adm-ig-head label { display: flex; gap: 8px; align-items: center; font-weight: 700; }
+.adm-ig-row { grid-template-columns: 22px 64px 1fr; }
+.adm-ig-row > input[type="checkbox"] { width: 20px; height: 20px; grid-row: span 2; align-self: center; }
+.adm-ig-row img { grid-row: span 2; }
+.adm-ig-row.is-on { box-shadow: 0 0 0 3px var(--sage); }
+.adm-ig-ctl { grid-column: 3; display: flex; flex-wrap: wrap; gap: 8px; align-items: end; }
+.adm-ig-ctl label { display: grid; gap: 2px; font-size: 12px; font-weight: 700; }
+.adm-ig-ctl input { width: 130px; }
+.adm-ig-cap { grid-column: 1 / -1; white-space: pre-wrap; font: inherit; font-size: 14px; background: var(--sage-soft); border-radius: 10px; padding: 10px 12px; margin: 4px 0 0; }
+.adm-ig-go { position: sticky; bottom: 0; display: flex; flex-wrap: wrap; gap: 10px; align-items: center; justify-content: flex-end; background: var(--off); border-top: 2px solid var(--ink); padding: 10px 0; margin-top: 12px; }
+.adm-ig-go label { display: flex; gap: 6px; align-items: center; font-size: 14px; margin-right: auto; }
+.adm-ig-err { display: block; color: var(--sold) !important; }
+@media (min-width: 760px) {
+  .adm-ig-row { grid-template-columns: 22px 64px 1fr auto; }
+  .adm-ig-ctl { grid-column: 4; grid-row: 1 / span 2; }
+}
