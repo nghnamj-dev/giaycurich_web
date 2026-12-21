@@ -202,8 +202,8 @@ export function Instagram({ role }: { role: Role }) {
             <summary>Cách kết nối</summary>
             <ol>
               <li>Mỗi trang Instagram phải là tài khoản <b>Business</b> hoặc <b>Creator</b>.</li>
-              <li>Vào developers.facebook.com tạo 1 app, thêm sản phẩm Instagram, đăng nhập 2 trang để lấy <b>ID tài khoản</b> và <b>access token</b> (quyền đăng bài: instagram_business_content_publish hoặc instagram_content_publish).</li>
-              <li>Vào Vercel → dự án web → Settings → Environment Variables, thêm <code>IG_ID_MEN</code>, <code>IG_TOKEN_MEN</code> (@giaycurich.sg) và <code>IG_ID_WOMEN</code>, <code>IG_TOKEN_WOMEN</code> (@giaycuxinh.sg), rồi bấm Redeploy. Không dán token vào chat.</li>
+              <li>Vào developers.facebook.com tạo 1 app loại Business, thêm Instagram → <b>API setup with Instagram login</b>, bấm <b>Add account</b> cho từng trang rồi <b>Generate token</b> và chép token (bắt đầu bằng IGAA…).</li>
+              <li>Vào Vercel → dự án web → Settings → Environment Variables, thêm <code>IG_TOKEN_MEN</code> (@giaycurich.sg) và <code>IG_TOKEN_WOMEN</code> (@giaycuxinh.sg), rồi bấm Redeploy. Không dán token vào chat.</li>
               <li>Token thường hết hạn sau 60 ngày: khi trang báo lỗi token, lấy token mới và thay trên Vercel.</li>
             </ol>
           </details>

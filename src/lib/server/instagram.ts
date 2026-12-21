@@ -2,8 +2,9 @@
  * Đăng bài lên Instagram qua API chính thức của Meta (Content Publishing API).
  *
  * Khóa đặt trong Vercel → Settings → Environment Variables (không để trong code):
- *   IG_ID_MEN,   IG_TOKEN_MEN    → @giaycurich.sg (giày nam)
- *   IG_ID_WOMEN, IG_TOKEN_WOMEN  → @giaycuxinh.sg (giày nữ)
+ *   IG_TOKEN_MEN   (+ IG_ID_MEN)   → @giaycurich.sg (giày nam)
+ *   IG_TOKEN_WOMEN (+ IG_ID_WOMEN) → @giaycuxinh.sg (giày nữ)
+ *   IG_ID_* không bắt buộc với token "IGA…" (web tự hỏi Instagram ID của tài khoản); token "EAA…" thì bắt buộc.
  *   IG_TOKEN (không bắt buộc)    → dùng chung cho cả 2 trang nếu 1 token quản lý được cả 2
  *   IG_PUBLIC_ORIGIN (không bắt buộc) → tên miền công khai của web, vd. https://giaycurich.com
  *
@@ -22,13 +23,26 @@ export function igConfig(acc: IgAccount) {
   const id = (acc === "men" ? process.env.IG_ID_MEN : process.env.IG_ID_WOMEN) || "";
   const token = (acc === "men" ? process.env.IG_TOKEN_MEN : process.env.IG_TOKEN_WOMEN) || process.env.IG_TOKEN || "";
   const host = token.startsWith("IGA") ? "graph.instagram.com" : "graph.facebook.com";
-  return { id, token, host, ok: !!id && !!token };
+  return { id, token, host, ok: !!token && (!!id || host === "graph.instagram.com") };
 }
 
 export function igMissing(acc: IgAccount): string[] {
   const c = igConfig(acc);
   const up = acc === "men" ? "MEN" : "WOMEN";
-  return [!c.id && `IG_ID_${up}`, !c.token && `IG_TOKEN_${up}`].filter(Boolean) as string[];
+  return [!c.token && `IG_TOKEN_${up}`, !!c.token && !c.ok && `IG_ID_${up}`].filter(Boolean) as string[];
+}
+
+const idCache: Partial<Record<IgAccount, string>> = {};
+/** ID tài khoản Instagram để đăng bài: lấy từ biến môi trường, hoặc hỏi Instagram (token đăng nhập bằng Instagram). */
+async function igId(acc: IgAccount): Promise<string> {
+  const c = igConfig(acc);
+  if (c.id) return c.id;
+  if (idCache[acc]) return idCache[acc]!;
+  const me = await graph<{ user_id?: string | number; id?: string }>(acc, "GET", "me", { fields: "user_id,username" });
+  const id = String(me.user_id ?? me.id ?? "");
+  if (!id) throw new Error("Không lấy được ID tài khoản Instagram từ token");
+  idCache[acc] = id;
+  return id;
 }
 
 type GraphErr = { error?: { message?: string; error_user_msg?: string; code?: number } };
@@ -67,7 +81,7 @@ async function waitReady(acc: IgAccount, container: string, maxMs = 40000) {
 export async function publishPost(acc: IgAccount, imageUrls: string[], caption: string) {
   const urls = imageUrls.slice(0, 10);
   if (!urls.length) throw new Error("Đôi này chưa có ảnh");
-  const me = igConfig(acc).id;
+  const me = await igId(acc);
   let creation: string;
   if (urls.length === 1) {
     creation = (await graph<{ id: string }>(acc, "POST", `${me}/media`, { image_url: urls[0], caption })).id;
@@ -84,7 +98,7 @@ export async function publishPost(acc: IgAccount, imageUrls: string[], caption: 
 
 /** Tên trang + số bài đã đăng qua API trong 24 giờ qua. */
 export async function accountInfo(acc: IgAccount) {
-  const me = igConfig(acc).id;
+  const me = await igId(acc);
   const [u, q] = await Promise.all([
     graph<{ username?: string }>(acc, "GET", me, { fields: "username" }),
     graph<{ data?: { quota_usage?: number; config?: { quota_total?: number } }[] }>(acc, "GET", `${me}/content_publishing_limit`, { fields: "quota_usage,config" }).catch(() => ({ data: [] })),
