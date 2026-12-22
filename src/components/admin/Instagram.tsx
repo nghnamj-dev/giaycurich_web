@@ -8,12 +8,14 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { sb } from "@/lib/sb-browser";
 import { vnd, fmtSize } from "@/lib/format";
 import type { Role } from "./AdminApp";
+import { IgEditor } from "./IgEditor";
 
 type Acc = "men" | "women";
 type Prod = { code: string; name: string; brand: string; gender: "nam" | "nu" | "unisex"; size_eu: number; length_cm: number; price: number; condition_pct: number; images: string[]; status: string; is_sample: boolean };
 type Post = { id: number; product_code: string; account: Acc; price: number; caption: string; status: "queued" | "posting" | "posted" | "failed"; error: string | null; permalink: string | null; created_at: string; posted_at: string | null };
 type AccStatus = { account: Acc; handle: string; username?: string | null; used?: number | null; total?: number; missing?: string[]; error?: string };
-type Draft = { on: boolean; price: number; account: Acc };
+/** caption: chỉ có khi đã sửa riêng cho đôi này; không có thì dùng caption mẫu. */
+type Draft = { on: boolean; price: number; account: Acc; caption?: string };
 
 const HANDLE: Record<Acc, string> = { men: "@giaycurich.sg", women: "@giaycuxinh.sg" };
 const TAGS = "{ten} {hang} {size} {cm} {gia} {ma} {domoi}";
@@ -49,7 +51,7 @@ export function Instagram({ role }: { role: Role }) {
   const [running, setRunning] = useState(false);
   const [log, setLog] = useState<string[]>([]);
   const [msg, setMsg] = useState("");
-  const [preview, setPreview] = useState<string | null>(null);
+  const [editing, setEditing] = useState<{ kind: "draft"; code: string } | { kind: "post"; id: number } | null>(null);
   const stop = useRef(false);
   const [loadedAt, setLoadedAt] = useState(0);
 
@@ -89,6 +91,13 @@ export function Instagram({ role }: { role: Role }) {
   const d = (p: Prod): Draft => draft[p.code] ?? { on: false, price: p.price, account: defAcc(p) };
   const setD = (p: Prod, patch: Partial<Draft>) => setDraft((x) => ({ ...x, [p.code]: { ...d(p), ...patch } }));
 
+  const captionOf = (p: Prod) => d(p).caption ?? fillCaption(tpl[d(p).account], p, d(p).price);
+  /** Đổi giá: caption đã sửa riêng cũng đổi theo, để giá trong bài không bị cũ. */
+  const setPrice = (p: Prod, price: number) => {
+    const cur = d(p);
+    setD(p, { price, on: true, ...(cur.caption && cur.price > 0 ? { caption: cur.caption.replaceAll(vnd(cur.price), vnd(price)) } : {}) });
+  };
+
   const match = (p: Prod) => !q || `${p.code} ${p.name} ${p.brand}`.toLowerCase().includes(q.toLowerCase());
   // "Chưa đăng": đôi còn bán, có ảnh, chưa có bài nào (đã đăng / đang chờ) trên Instagram
   const todo = prods.filter((p) => p.status === "available" && !(postsBy.get(p.code) ?? []).some((x) => x.status !== "failed") && match(p));
@@ -96,6 +105,7 @@ export function Instagram({ role }: { role: Role }) {
   const done = posts.filter((x) => x.status === "posted" && (!q || match(prodBy.get(x.product_code) ?? ({ code: x.product_code, name: "", brand: "" } as Prod))));
   const picked = todo.filter((p) => d(p).on);
   const ready = (a: Acc) => !!accs?.find((x) => x.account === a && !x.missing && !x.error);
+  const anyReady = ready("men") || ready("women");
   const left = (a: Acc) => { const s = accs?.find((x) => x.account === a); return s?.used != null ? (s.total ?? 50) - s.used : null; };
 
   async function saveTpl() {
@@ -132,17 +142,21 @@ export function Instagram({ role }: { role: Role }) {
     loadStatus();
   }
 
-  async function postPicked() {
+  async function postPicked(queueOnly: boolean) {
     if (!picked.length) return;
-    const notReady = [...new Set(picked.map((p) => d(p).account).filter((a) => !ready(a)))];
-    if (notReady.length) { setMsg(`Trang ${notReady.map((a) => HANDLE[a]).join(", ")} chưa kết nối (xem ô Kết nối ở trên).`); return; }
-    for (const a of ["men", "women"] as Acc[]) {
-      const n = picked.filter((p) => d(p).account === a).length, l = left(a);
-      if (n && l != null && n > l && !confirm(`${HANDLE[a]} chỉ còn đăng được ${l} bài qua API trong 24 giờ tới (giới hạn của Instagram), bạn đang chọn ${n} bài. Các bài vượt sẽ báo lỗi và nằm lại Hàng chờ để đăng sau. Tiếp tục?`)) return;
+    if (!queueOnly) {
+      const notReady = [...new Set(picked.map((p) => d(p).account).filter((a) => !ready(a)))];
+      if (notReady.length) { setMsg(`Trang ${notReady.map((a) => HANDLE[a]).join(", ")} chưa kết nối (xem ô Kết nối ở trên). Bạn vẫn lưu được vào Hàng chờ.`); return; }
+      for (const a of ["men", "women"] as Acc[]) {
+        const n = picked.filter((p) => d(p).account === a).length, l = left(a);
+        if (n && l != null && n > l && !confirm(`${HANDLE[a]} chỉ còn đăng được ${l} bài qua API trong 24 giờ tới (giới hạn của Instagram), bạn đang chọn ${n} bài. Các bài vượt sẽ báo lỗi và nằm lại Hàng chờ để đăng sau. Tiếp tục?`)) return;
+      }
     }
+    const long = picked.find((p) => captionOf(p).length > 2200);
+    if (long) { setMsg(`Caption của ${long.code} dài quá 2.200 ký tự, Instagram không nhận.`); return; }
     if (picked.some((p) => !(d(p).price > 0))) { setMsg("Có đôi chưa nhập giá."); return; }
     setMsg("");
-    const rows = picked.map((p) => ({ product_code: p.code, account: d(p).account, price: d(p).price, caption: fillCaption(tpl[d(p).account], p, d(p).price) }));
+    const rows = picked.map((p) => ({ product_code: p.code, account: d(p).account, price: d(p).price, caption: captionOf(p) }));
     if (syncPrice) {
       for (const p of picked.filter((x) => d(x).price !== x.price)) {
         const { error } = await sb().from("products").update({ price: d(p).price, updated_at: new Date().toISOString() }).eq("code", p.code);
@@ -155,7 +169,15 @@ export function Instagram({ role }: { role: Role }) {
     setPosts((x) => [...created, ...x]);
     setDraft({});
     setView("queue");
+    if (queueOnly) { setMsg(`Đã lưu ${created.length} đôi vào Hàng chờ. Chưa có gì được đăng lên Instagram.`); load(); return; }
     await runQueue(created);
+  }
+
+  /** Sửa caption của bài còn trong hàng chờ. */
+  async function savePostCaption(id: number, caption: string) {
+    const { data, error } = await sb().from("ig_posts").update({ caption }).eq("id", id).in("status", ["queued", "failed"]).select("id");
+    if (error || !data?.length) { setMsg(`Không lưu được caption: ${error?.message ?? "bài này đang đăng hoặc đã đăng"}`); return; }
+    setMsg("Đã lưu caption."); load();
   }
 
   async function removePost(p: Post) {
@@ -168,6 +190,9 @@ export function Instagram({ role }: { role: Role }) {
     const { error } = await sb().from("ig_posts").update({ status: "failed", error: "Bị gián đoạn khi đang đăng. Kiểm tra trên Instagram trước khi đăng lại để tránh trùng." }).eq("id", p.id).eq("status", "posting");
     if (error) setMsg(error.message); else load();
   }
+
+  const editDraft = editing?.kind === "draft" ? prodBy.get(editing.code) : undefined;
+  const editPost = editing?.kind === "post" ? posts.find((x) => x.id === editing.id) : undefined;
 
   const allOn = todo.length > 0 && todo.every((p) => d(p).on);
   const toggleAll = () => setDraft((x) => { const n = { ...x }; for (const p of todo) n[p.code] = { ...d(p), on: !allOn }; return n; });
@@ -224,6 +249,7 @@ export function Instagram({ role }: { role: Role }) {
         <p className="adm-note">{"{ten}"} tên giày · {"{hang}"} hãng · {"{size}"} size EU · {"{cm}"} chiều dài · {"{gia}"} giá (vd. 1.190.000₫) · {"{ma}"} mã KiotViet · {"{domoi}"} độ mới</p>
       </details>
 
+      {accs && !anyReady && <p className="adm-msg adm-ig-demo">Chưa kết nối Instagram nên <b>chưa đăng được bài</b>. Bạn vẫn xem thử, sửa caption và lưu bài vào Hàng chờ được; kết nối xong thì vào Hàng chờ bấm đăng.</p>}
       {msg && <p className="adm-msg">{msg}</p>}
 
       <div className="adm-chips">
@@ -261,15 +287,14 @@ export function Instagram({ role }: { role: Role }) {
                         <small>EU {fmtSize(Number(p.size_eu))} · {fmtSize(Number(p.length_cm))} cm</small>
                       </div>
                       <div className="adm-ig-ctl">
-                        <label>Giá (đ)<input type="number" inputMode="numeric" step="1000" value={x.price || ""} onChange={(e) => setD(p, { price: Number(e.target.value), on: true })} /></label>
+                        <label>Giá (đ)<input type="number" inputMode="numeric" step="1000" value={x.price || ""} onChange={(e) => setPrice(p, Number(e.target.value))} /></label>
                         <label>Trang
                           <select value={x.account} onChange={(e) => setD(p, { account: e.target.value as Acc })}>
                             <option value="men">{HANDLE.men}</option><option value="women">{HANDLE.women}</option>
                           </select>
                         </label>
-                        <button type="button" className="adm-link" onClick={() => setPreview(preview === p.code ? null : p.code)}>{preview === p.code ? "Ẩn caption" : "Xem caption"}</button>
+                        <button type="button" className="adm-btn adm-btn--ghost" onClick={() => setEditing({ kind: "draft", code: p.code })}>Xem / sửa bài</button>
                       </div>
-                      {preview === p.code && <pre className="adm-ig-cap">{fillCaption(tpl[x.account], p, x.price)}</pre>}
                     </article>
                   );
                 })}
@@ -277,7 +302,8 @@ export function Instagram({ role }: { role: Role }) {
               <div className="adm-ig-go">
                 <label><input type="checkbox" checked={syncPrice} onChange={(e) => setSyncPrice(e.target.checked)} /> Giá sửa ở đây cũng đổi trên web</label>
                 <select value={gap} onChange={(e) => setGap(Number(e.target.value))}>{GAPS.map(([v, l]) => <option key={v} value={v}>{l}</option>)}</select>
-                <button className="adm-btn" disabled={!picked.length || running} onClick={postPicked}>
+                <button className="adm-btn adm-btn--ghost" disabled={!picked.length || running} onClick={() => postPicked(true)}>Lưu {picked.length} đôi vào hàng chờ</button>
+                <button className="adm-btn" disabled={!picked.length || running || !anyReady} onClick={() => postPicked(false)}>
                   {running ? "Đang đăng…" : `Đăng ${picked.length} đôi lên Instagram`}
                 </button>
               </div>
@@ -291,22 +317,32 @@ export function Instagram({ role }: { role: Role }) {
           <>
             <div className="adm-row adm-ig-head">
               <select value={gap} onChange={(e) => setGap(Number(e.target.value))}>{GAPS.map(([v, l]) => <option key={v} value={v}>{l}</option>)}</select>
-              <button className="adm-btn" disabled={running || !queue.some((x) => x.status === "queued" || x.status === "failed")}
-                onClick={() => runQueue(queue.filter((x) => x.status === "queued" || x.status === "failed").reverse())}>
+              <button className="adm-btn" disabled={running || !queue.some((x) => (x.status === "queued" || x.status === "failed") && ready(x.account))}
+                onClick={() => runQueue(queue.filter((x) => (x.status === "queued" || x.status === "failed") && ready(x.account)).reverse())}>
                 {running ? "Đang đăng…" : "Đăng các bài trong hàng chờ"}
               </button>
             </div>
-            <PostList list={queue} prodBy={prodBy} onRemove={removePost} onReset={resetStuck} running={running} now={loadedAt} />
+            <PostList list={queue} prodBy={prodBy} onRemove={removePost} onReset={resetStuck} onEdit={(p) => setEditing({ kind: "post", id: p.id })} running={running} now={loadedAt} />
           </>
         )
       )}
 
       {view === "done" && (done.length === 0 ? <p className="adm-empty">Chưa có bài nào đăng qua web.</p> : <PostList list={done} prodBy={prodBy} running={running} now={loadedAt} />)}
+
+      {editDraft && (
+        <IgEditor key={editDraft.code} code={editDraft.code} handle={HANDLE[d(editDraft).account]} images={editDraft.images} caption={captionOf(editDraft)}
+          template={fillCaption(tpl[d(editDraft).account], editDraft, d(editDraft).price)} onClose={() => setEditing(null)}
+          onSave={(c) => { const base = fillCaption(tpl[d(editDraft).account], editDraft, d(editDraft).price); setD(editDraft, { on: true, caption: c === base ? undefined : c }); setEditing(null); }} />
+      )}
+      {editPost && (
+        <IgEditor key={editPost.id} code={editPost.product_code} handle={HANDLE[editPost.account]} images={prodBy.get(editPost.product_code)?.images ?? []} caption={editPost.caption}
+          onClose={() => setEditing(null)} onSave={(c) => { savePostCaption(editPost.id, c); setEditing(null); }} />
+      )}
     </section>
   );
 }
 
-function PostList({ list, prodBy, onRemove, onReset, running, now }: { list: Post[]; prodBy: Map<string, Prod>; onRemove?: (p: Post) => void; onReset?: (p: Post) => void; running: boolean; now: number }) {
+function PostList({ list, prodBy, onRemove, onReset, onEdit, running, now }: { list: Post[]; onEdit?: (p: Post) => void; prodBy: Map<string, Prod>; onRemove?: (p: Post) => void; onReset?: (p: Post) => void; running: boolean; now: number }) {
   const stuck = (p: Post) => p.status === "posting" && now - new Date(p.created_at).getTime() > 5 * 60000;
   return (
     <div className="adm-plist">
@@ -328,6 +364,7 @@ function PostList({ list, prodBy, onRemove, onReset, running, now }: { list: Pos
             </div>
             <div className="adm-prod__act">
               {x.permalink && <a className="adm-btn adm-btn--ghost" href={x.permalink} target="_blank" rel="noreferrer">Xem bài</a>}
+              {onEdit && x.status !== "posting" && <button className="adm-btn adm-btn--ghost" disabled={running} onClick={() => onEdit(x)}>Xem / sửa bài</button>}
               {onRemove && x.status !== "posting" && <button className="adm-link adm-link--red" disabled={running} onClick={() => onRemove(x)}>Bỏ khỏi hàng chờ</button>}
               {onReset && stuck(x) && <button className="adm-link" disabled={running} onClick={() => onReset(x)}>Bị kẹt? Cho đăng lại</button>}
             </div>
