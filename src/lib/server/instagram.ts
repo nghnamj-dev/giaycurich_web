@@ -20,7 +20,8 @@ export const IG_HANDLE: Record<IgAccount, string> = { men: "giaycurich.sg", wome
 const VERSION = () => process.env.IG_API_VERSION || "v24.0";
 
 export function igConfig(acc: IgAccount) {
-  const id = (acc === "men" ? process.env.IG_ID_MEN : process.env.IG_ID_WOMEN) || "";
+  // ID tài khoản Instagram (không phải bí mật): @giaycurich.sg và @giaycuxinh.sg
+  const id = (acc === "men" ? process.env.IG_ID_MEN || "17841448796260379" : process.env.IG_ID_WOMEN || "17841455082444929");
   const token = (acc === "men" ? process.env.IG_TOKEN_MEN : process.env.IG_TOKEN_WOMEN) || process.env.IG_TOKEN || "";
   const host = token.startsWith("IGA") ? "graph.instagram.com" : "graph.facebook.com";
   return { id, token, host, ok: !!token && (!!id || host === "graph.instagram.com") };
