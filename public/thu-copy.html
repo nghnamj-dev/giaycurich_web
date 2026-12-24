@@ -25,7 +25,7 @@ button:disabled{opacity:.5}
 .bar{position:fixed;left:0;right:0;bottom:0;background:var(--off);border-top:2px solid var(--ink);padding:10px 14px calc(10px + env(safe-area-inset-bottom))}
 .bar>div{max-width:872px;margin:auto;display:grid;gap:8px}
 .go{background:var(--sage)}
-.phone #msg{order:-3}.phone #b2{order:-2}.phone #b4{order:-1}
+.phone #msg{order:-3}.phone #b2{order:-2}.phone #b3{display:none}.phone #b4{order:-1}
 #msg{font-size:14px;font-weight:700;min-height:20px}
 </style>
 </head>
@@ -40,6 +40,7 @@ button:disabled{opacity:.5}
   <button class="go" id="b1" disabled></button>
   <button id="b2" disabled></button>
   <button id="b3" disabled></button>
+  <button id="b5" hidden disabled></button>
   <button id="b4" hidden>Kiểm tra: đã copy được mấy ảnh?</button>
 </div></div>
 <script>
@@ -48,7 +49,8 @@ const BATCH = 10; // Chrome chỉ cho chia sẻ tối đa 10 ảnh mỗi lần
 const $ = (id) => document.getElementById(id);
 const phone = /iPhone|iPad|Android/i.test(navigator.userAgent) || (navigator.maxTouchPoints > 1 && /Mac/.test(navigator.platform));
 const vnd = (n) => Number(n).toLocaleString("vi-VN") + "đ";
-$("tip").hidden = $("b4").hidden = !phone;
+$("tip").hidden = $("b4").hidden = $("b5").hidden = !phone;
+let lastCopy = ""; // lần copy gần nhất, để đối chiếu khi bấm Kiểm tra
 document.body.classList.toggle("phone", phone);
 if (phone) { $("b1").className = ""; $("b2").className = "go"; }
 let all = [], size = null, picked = new Set(), sent = 0;
@@ -124,7 +126,8 @@ function bar() {
     : `Lưu ${n} ảnh vào thư mục`;
   $("b2").textContent = `Copy ${n} ảnh rời`;
   $("b3").textContent = `Copy 1 ảnh ghép ${n} đôi`;
-  for (const id of ["b1", "b2", "b3"]) $(id).disabled = !ok;
+  $("b5").textContent = `Copy ${n} ảnh bằng Phím tắt`;
+  for (const id of ["b1", "b2", "b3", "b5"]) $(id).disabled = !ok;
 }
 
 let turn = 0;
@@ -173,6 +176,7 @@ $("b2").onclick = async () => {
     const png = (p) => toBlob(ready.get(p.code).c, "image/png");
     try {
       await navigator.clipboard.write(l.map((p) => new ClipboardItem({ "image/png": png(p) })));
+      lastCopy = `Safari, ${l.length} ảnh`;
       say(`Đã copy ${l.length} ảnh rời. Sang ứng dụng nhắn tin dán thử, đếm xem ra mấy ảnh.`);
     } catch (e) {
       if (l.length < 2 || !/multiple/i.test(e.message)) throw e;
@@ -188,8 +192,16 @@ $("b4").onclick = async () => {
   try {
     const items = await navigator.clipboard.read();
     const n = items.filter((i) => i.types.some((t) => t.startsWith("image/"))).length;
-    say(`Máy đang giữ ${n} ảnh rời.`);
+    const ios = (navigator.userAgent.match(/(?:Version|CriOS)\/[\d.]+/) || ["?"])[0];
+    say(`Máy đang giữ ${n} ảnh (${items.length} mục). Vừa copy: ${lastCopy || "chưa copy"}. ${ios}`);
   } catch (e) { say("Không kiểm tra được: " + e.message); }
+};
+
+// Phím tắt tên "GCR" trên iPhone nhận danh sách link ảnh (mỗi dòng một link), tải về rồi copy tất cả
+$("b5").onclick = () => {
+  const l = sel();
+  lastCopy = `Phím tắt, ${l.length} ảnh`;
+  location.href = "shortcuts://run-shortcut?name=GCR&input=text&text=" + encodeURIComponent(l.map((p) => p.images[0]).join("\n"));
 };
 
 // Nút 3: một ảnh lưới có mã, size, giá
