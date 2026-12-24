@@ -29,7 +29,7 @@ button:disabled{opacity:.5}
 #head{font-size:18px;font-weight:700;margin:0 0 10px;color:var(--ink)}
 .detail .grid{grid-template-columns:repeat(auto-fill,minmax(150px,1fr))}
 .detail .it img{aspect-ratio:auto}
-.detail #q,.detail .chips,.detail #intro{display:none}
+.detail #q,.detail .chips,.detail #intro,.detail #win{display:none}
 .it img{width:100%;aspect-ratio:1;object-fit:cover;display:block;background:var(--soft)}
 .it span{display:block;padding:5px 7px;font-size:12px;line-height:1.3}
 .bar{position:fixed;left:0;right:0;bottom:0;background:var(--off);border-top:2px solid var(--ink);padding:10px 14px calc(10px + env(safe-area-inset-bottom))}
@@ -42,6 +42,7 @@ button:disabled{opacity:.5}
 <body>
 <h1>Bản thử: gửi ảnh cho khách</h1>
 <p id="intro">Chỉ hiện đôi còn hàng. Bấm vào ảnh để xem ảnh chi tiết, bấm ô tròn ở góc để chọn hoặc bỏ chọn.</p>
+<p id="win" hidden>Dùng máy này lần đầu? <a href="/cai-copy-anh-gcr.bat" download>Tải chương trình copy ảnh</a>, mở file vừa tải để cài một lần. Khi trình duyệt hỏi, chọn luôn cho phép rồi bấm mở.</p>
 <input id="q" type="search" placeholder="Tìm theo mã, vd. 2478 hoặc 2478 2483" autocomplete="off" autocapitalize="characters">
 <div class="chips" id="sizes"></div>
 <button id="back" hidden>← Quay lại danh sách</button>
@@ -54,7 +55,9 @@ button:disabled{opacity:.5}
 <script>
 const URL_ = "https://kfchwybikwebtmpjpadl.supabase.co", KEY = "sb_publishable_qehgRC8gfjCOKMAEE8bSEg_F8bIaHdC";
 const $ = (id) => document.getElementById(id);
+const windows = /Windows NT/.test(navigator.userAgent);
 const vnd = (n) => Number(n).toLocaleString("vi-VN") + "đ";
+$("win").hidden = !windows;
 let all = [], size = null, picked = new Set();
 let query = "", open = null, shots = new Set(), listScroll = 0; // open: đôi đang xem chi tiết; shots: ảnh đang chọn của đôi đó
 const cache = new Map(); // link ảnh -> Promise<{c}>
@@ -168,6 +171,11 @@ async function prepare() {
 // Copy ảnh rời: Safari nhận nhiều ảnh trong một lần copy; Chrome chỉ nhận một mục nên thử bằng HTML chứa nhiều ảnh
 $("b2").onclick = async () => {
   const l = sel();
+  if (windows) { // Windows: gọi chương trình nhỏ GCR đã cài trên máy, nó tải ảnh và copy dạng file
+    if (l.length > 60) return say("Mỗi lần copy tối đa 60 ảnh, bạn bỏ bớt giúp nhé.");
+    location.href = "gcrcopy:" + l.map((x) => x.url.split("/products/")[1]).join(",");
+    return say(`Đang copy ${l.length} ảnh. Khi góc màn hình báo "Đã copy", sang ứng dụng nhắn tin bấm Ctrl+V.`);
+  }
   try {
     const png = (p) => toBlob(ready.get(p.url).c, "image/png");
     try {
