@@ -31,6 +31,7 @@ button:disabled{opacity:.5}
 <body>
 <h1>Bản thử: gửi ảnh cho khách</h1>
 <p>Chỉ hiện đôi còn hàng. Bấm vào ảnh để bỏ chọn.</p>
+<p id="tip" hidden><b>iPhone:</b> bấm nút 1, trong bảng hiện ra chọn <b>Lưu hình ảnh</b> (kéo xuống nếu chưa thấy). Sau đó mở Zalo, Messenger, Instagram… và chọn các ảnh mới nhất để gửi.</p>
 <div class="chips" id="sizes"></div>
 <div class="grid" id="grid"></div>
 <div class="bar"><div>
@@ -45,6 +46,7 @@ const BATCH = 10; // Chrome chỉ cho chia sẻ tối đa 10 ảnh mỗi lần
 const $ = (id) => document.getElementById(id);
 const phone = /iPhone|iPad|Android/i.test(navigator.userAgent) || (navigator.maxTouchPoints > 1 && /Mac/.test(navigator.platform));
 const vnd = (n) => Number(n).toLocaleString("vi-VN") + "đ";
+$("tip").hidden = !phone;
 let all = [], size = null, picked = new Set(), sent = 0;
 const cache = new Map(); // mã -> Promise<{jpg, bmp}>
 const ready = new Map(); // mã -> {jpg, bmp} đã tải xong
@@ -114,7 +116,7 @@ function bar() {
   const ok = n > 0 && l.every((p) => ready.has(p.code));
   const rounds = Math.ceil(n / BATCH);
   $("b1").textContent = phone
-    ? `1. Gửi ${part.length} ảnh qua Zalo${rounds > 1 ? ` (đợt ${sent / BATCH + 1}/${rounds})` : ""}`
+    ? `1. Lưu ${part.length} ảnh rời vào máy${rounds > 1 ? ` (đợt ${sent / BATCH + 1}/${rounds})` : ""}`
     : `1. Lưu ${n} ảnh vào thư mục`;
   $("b2").textContent = `2. Copy ${n} ảnh rời`;
   $("b3").textContent = `3. Copy 1 ảnh ghép ${n} đôi`;
@@ -142,7 +144,7 @@ $("b1").onclick = async () => {
       if (!navigator.canShare || !navigator.canShare({ files })) return say("Trình duyệt này không chia sẻ được ảnh. Hãy mở bằng Safari hoặc Chrome.");
       await navigator.share({ files });
       sent = sent + BATCH < l.length ? sent + BATCH : 0;
-      say(sent ? "Xong đợt này, bấm tiếp để gửi đợt sau." : "Đã chuyển hết ảnh sang bảng chia sẻ.");
+      say(sent ? "Xong đợt này, bấm tiếp để lưu đợt sau." : "Xong. Mở ứng dụng nhắn tin, chọn các ảnh mới nhất trong thư viện ảnh rồi gửi.");
       return bar();
     }
     if (window.showDirectoryPicker) {
@@ -154,7 +156,7 @@ $("b1").onclick = async () => {
         const w = await (await dir.getFileHandle(p.code + ".jpg", { create: true })).createWritable();
         await w.write(ready.get(p.code).jpg); await w.close();
       }
-      return say(`Đã lưu ${l.length} ảnh vào "${name}". Mở thư mục đó, bấm Ctrl+A, Ctrl+C rồi sang Zalo bấm Ctrl+V.`);
+      return say(`Đã lưu ${l.length} ảnh vào "${name}". Mở thư mục đó, bấm Ctrl+A, Ctrl+C rồi sang ứng dụng nhắn tin bấm Ctrl+V.`);
     }
     say("Trình duyệt này không lưu được vào thư mục. Hãy mở bằng Chrome hoặc Edge.");
   } catch (e) { say(e.name === "AbortError" ? "Đã hủy." : "Lỗi: " + e.message); }
@@ -167,12 +169,12 @@ $("b2").onclick = async () => {
     const png = (p) => toBlob(ready.get(p.code).c, "image/png");
     try {
       await navigator.clipboard.write(l.map((p) => new ClipboardItem({ "image/png": png(p) })));
-      say(`Đã copy ${l.length} ảnh rời. Sang Zalo dán thử, đếm xem ra mấy ảnh.`);
+      say(`Đã copy ${l.length} ảnh rời. Sang ứng dụng nhắn tin dán thử, đếm xem ra mấy ảnh.`);
     } catch (e) {
       if (l.length < 2 || !/multiple/i.test(e.message)) throw e;
       const html = l.map((p) => `<img src="${p.images[0]}">`).join("");
       await navigator.clipboard.write([new ClipboardItem({ "text/html": new Blob([html], { type: "text/html" }) })]);
-      say(`Đã copy ${l.length} ảnh theo kiểu trang web. Sang Zalo dán thử, xem có ra ảnh không.`);
+      say(`Đã copy ${l.length} ảnh theo kiểu trang web. Sang ứng dụng nhắn tin dán thử, xem có ra ảnh không.`);
     }
   } catch (e) { say("Không copy được: " + e.message); }
 };
@@ -182,7 +184,7 @@ $("b3").onclick = async () => {
   const n = sel().length;
   try {
     await navigator.clipboard.write([new ClipboardItem({ "image/png": sheet(sel()) })]);
-    say(`Đã copy 1 ảnh ghép ${n} đôi. Sang Zalo và dán.`);
+    say(`Đã copy 1 ảnh ghép ${n} đôi. Sang ứng dụng nhắn tin và dán.`);
   } catch (e) { say("Không copy được: " + e.message); }
 };
 
