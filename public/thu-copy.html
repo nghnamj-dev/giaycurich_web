@@ -1,0 +1,202 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>Bản thử: gửi ảnh cho khách</title>
+<style>
+:root{--off:#F7F5EF;--ink:#1d211b;--sage:#9CAF88;--soft:#e6ecdf;--muted:#667060}
+*{box-sizing:border-box}
+body{margin:0;background:var(--off);color:var(--ink);font:16px/1.45 system-ui,sans-serif;padding:14px 14px 250px;max-width:900px;margin:auto}
+h1{font-size:22px;margin:4px 0}
+p{margin:4px 0 12px;color:var(--muted);font-size:14px}
+.chips{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:12px}
+button{font:inherit;font-weight:700;color:var(--ink);cursor:pointer;border:2px solid var(--ink);border-radius:10px;background:#fff;padding:10px 14px}
+button:disabled{opacity:.5}
+.chips button{border-radius:999px;padding:7px 14px}
+.chips .on{background:var(--ink);color:#fff}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(105px,1fr));gap:8px}
+.it{padding:0;overflow:hidden;text-align:left;position:relative;opacity:.45}
+.it.on{opacity:1;box-shadow:0 0 0 3px var(--sage)}
+.it.on::after{content:"✓";position:absolute;top:6px;right:6px;width:26px;height:26px;border-radius:50%;background:var(--sage);border:2px solid var(--ink);display:grid;place-items:center;font-size:14px}
+.it img{width:100%;aspect-ratio:1;object-fit:cover;display:block;background:var(--soft)}
+.it span{display:block;padding:5px 7px;font-size:12px;line-height:1.3}
+.bar{position:fixed;left:0;right:0;bottom:0;background:var(--off);border-top:2px solid var(--ink);padding:10px 14px calc(10px + env(safe-area-inset-bottom))}
+.bar>div{max-width:872px;margin:auto;display:grid;gap:8px}
+.go{background:var(--sage)}
+#msg{font-size:14px;font-weight:700;min-height:20px}
+</style>
+</head>
+<body>
+<h1>Bản thử: gửi ảnh cho khách</h1>
+<p>Chỉ hiện đôi còn hàng. Bấm vào ảnh để bỏ chọn.</p>
+<div class="chips" id="sizes"></div>
+<div class="grid" id="grid"></div>
+<div class="bar"><div>
+  <div id="msg">Đang tải…</div>
+  <button class="go" id="b1" disabled></button>
+  <button id="b2" disabled></button>
+  <button id="b3" disabled></button>
+</div></div>
+<script>
+const URL_ = "https://kfchwybikwebtmpjpadl.supabase.co", KEY = "sb_publishable_qehgRC8gfjCOKMAEE8bSEg_F8bIaHdC";
+const BATCH = 10; // Chrome chỉ cho chia sẻ tối đa 10 ảnh mỗi lần
+const $ = (id) => document.getElementById(id);
+const phone = /iPhone|iPad|Android/i.test(navigator.userAgent) || (navigator.maxTouchPoints > 1 && /Mac/.test(navigator.platform));
+const vnd = (n) => Number(n).toLocaleString("vi-VN") + "đ";
+let all = [], size = null, picked = new Set(), sent = 0;
+const cache = new Map(); // mã -> Promise<{jpg, bmp}>
+const ready = new Map(); // mã -> {jpg, bmp} đã tải xong
+const say = (t) => { $("msg").textContent = t; };
+const shown = () => all.filter((p) => size === null || Number(p.size_eu) === size);
+const sel = () => shown().filter((p) => picked.has(p.code));
+const toBlob = (c, type) => new Promise((ok, no) => c.toBlob((b) => (b ? ok(b) : no(new Error("không tạo được ảnh"))), type, 0.9));
+const canvas = (w, h) => Object.assign(document.createElement("canvas"), { width: w, height: h });
+
+function get(p) {
+  if (!cache.has(p.code)) cache.set(p.code, (async () => {
+    const r = await fetch(p.images[0]);
+    if (!r.ok) throw new Error("không tải được ảnh " + p.code);
+    const src = await createImageBitmap(await r.blob());
+    const k = Math.min(1, 1280 / Math.max(src.width, src.height));
+    const c = canvas(Math.round(src.width * k), Math.round(src.height * k));
+    c.getContext("2d").drawImage(src, 0, 0, c.width, c.height);
+    src.close();
+    const v = { jpg: new File([await toBlob(c, "image/jpeg")], p.code + ".jpg", { type: "image/jpeg" }), c };
+    ready.set(p.code, v);
+    return v;
+  })().catch((e) => { cache.delete(p.code); throw e; }));
+  return cache.get(p.code);
+}
+
+async function sheet(list) {
+  const got = await Promise.all(list.map(get));
+  const cols = list.length <= 1 ? 1 : list.length <= 4 ? 2 : list.length <= 12 ? 3 : 4;
+  const W = Math.floor(1500 / cols), H = Math.round(W * got[0].c.height / got[0].c.width), T = 78;
+  const c = canvas(W * cols, Math.ceil(list.length / cols) * (H + T)), g = c.getContext("2d");
+  g.fillStyle = "#F7F5EF"; g.fillRect(0, 0, c.width, c.height);
+  list.forEach((p, i) => {
+    const x = (i % cols) * W, y = Math.floor(i / cols) * (H + T), im = got[i].c;
+    const k = Math.min((W - 10) / im.width, (H - 10) / im.height);
+    g.drawImage(im, x + (W - im.width * k) / 2, y + (H - im.height * k) / 2, im.width * k, im.height * k);
+    g.fillStyle = "#1d211b"; g.textAlign = "center";
+    g.font = "700 30px system-ui,sans-serif"; g.fillText(`${p.code} · size ${Number(p.size_eu)}`, x + W / 2, y + H + 28, W - 12);
+    g.font = "600 28px system-ui,sans-serif"; g.fillText(vnd(p.price), x + W / 2, y + H + 62, W - 12);
+  });
+  return toBlob(c, "image/png");
+}
+
+function paint() {
+  const sizes = [...new Set(all.map((p) => Number(p.size_eu)))].sort((a, b) => a - b);
+  $("sizes").replaceChildren(...[null, ...sizes].map((s) => {
+    const b = document.createElement("button");
+    b.textContent = s === null ? `Tất cả (${all.length})` : `${s} (${all.filter((p) => Number(p.size_eu) === s).length})`;
+    b.className = s === size ? "on" : "";
+    b.onclick = () => { size = s; sent = 0; picked = new Set(shown().map((p) => p.code)); paint(); };
+    return b;
+  }));
+  $("grid").replaceChildren(...shown().map((p) => {
+    const b = document.createElement("button"), i = new Image(), t = document.createElement("span");
+    b.className = "it" + (picked.has(p.code) ? " on" : "");
+    i.crossOrigin = "anonymous"; i.src = p.images[0]; i.alt = ""; i.loading = "lazy";
+    t.textContent = `${p.code} · ${Number(p.size_eu)} · ${vnd(p.price)}`;
+    b.append(i, t);
+    b.onclick = () => { picked.has(p.code) ? picked.delete(p.code) : picked.add(p.code); sent = 0; paint(); };
+    return b;
+  }));
+  bar();
+  prepare();
+}
+
+function bar() {
+  const l = sel(), n = l.length, part = l.slice(sent, sent + BATCH);
+  const ok = n > 0 && l.every((p) => ready.has(p.code));
+  const rounds = Math.ceil(n / BATCH);
+  $("b1").textContent = phone
+    ? `1. Gửi ${part.length} ảnh qua Zalo${rounds > 1 ? ` (đợt ${sent / BATCH + 1}/${rounds})` : ""}`
+    : `1. Lưu ${n} ảnh vào thư mục`;
+  $("b2").textContent = `2. Copy ${n} ảnh rời`;
+  $("b3").textContent = `3. Copy 1 ảnh ghép ${n} đôi`;
+  for (const id of ["b1", "b2", "b3"]) $(id).disabled = !ok;
+}
+
+let turn = 0;
+async function prepare() {
+  const my = ++turn, l = sel();
+  if (!l.length) return say("Chưa chọn đôi nào.");
+  let bad = 0;
+  say(`Đang chuẩn bị ${l.length} ảnh…`);
+  await Promise.all(l.map((p) => get(p).catch(() => { bad++; })));
+  if (my !== turn) return;
+  say(bad ? `${bad} ảnh chưa tải được, bấm lại size để thử lại.` : `Đã chọn ${l.length} đôi, sẵn sàng.`);
+  bar();
+}
+
+// Nút 1: điện thoại mở bảng chia sẻ; máy tính lưu file vào thư mục
+$("b1").onclick = async () => {
+  const l = sel();
+  try {
+    if (phone) {
+      const files = l.slice(sent, sent + BATCH).map((p) => ready.get(p.code).jpg);
+      if (!navigator.canShare || !navigator.canShare({ files })) return say("Trình duyệt này không chia sẻ được ảnh. Hãy mở bằng Safari hoặc Chrome.");
+      await navigator.share({ files });
+      sent = sent + BATCH < l.length ? sent + BATCH : 0;
+      say(sent ? "Xong đợt này, bấm tiếp để gửi đợt sau." : "Đã chuyển hết ảnh sang bảng chia sẻ.");
+      return bar();
+    }
+    if (window.showDirectoryPicker) {
+      const root = await showDirectoryPicker({ id: "gcr-gui-khach", mode: "readwrite", startIn: "pictures" });
+      const d = new Date(), two = (x) => String(x).padStart(2, "0");
+      const name = `GCR ${size === null ? "tat-ca" : "size-" + size} ${two(d.getDate())}-${two(d.getMonth() + 1)} ${two(d.getHours())}h${two(d.getMinutes())}m${two(d.getSeconds())}`;
+      const dir = await root.getDirectoryHandle(name, { create: true });
+      for (const p of l) {
+        const w = await (await dir.getFileHandle(p.code + ".jpg", { create: true })).createWritable();
+        await w.write(ready.get(p.code).jpg); await w.close();
+      }
+      return say(`Đã lưu ${l.length} ảnh vào "${name}". Mở thư mục đó, bấm Ctrl+A, Ctrl+C rồi sang Zalo bấm Ctrl+V.`);
+    }
+    say("Trình duyệt này không lưu được vào thư mục. Hãy mở bằng Chrome hoặc Edge.");
+  } catch (e) { say(e.name === "AbortError" ? "Đã hủy." : "Lỗi: " + e.message); }
+};
+
+// Nút 2: Safari nhận nhiều ảnh trong một lần copy; Chrome chỉ nhận một mục nên thử bằng HTML chứa nhiều ảnh
+$("b2").onclick = async () => {
+  const l = sel();
+  try {
+    const png = (p) => toBlob(ready.get(p.code).c, "image/png");
+    try {
+      await navigator.clipboard.write(l.map((p) => new ClipboardItem({ "image/png": png(p) })));
+      say(`Đã copy ${l.length} ảnh rời. Sang Zalo dán thử, đếm xem ra mấy ảnh.`);
+    } catch (e) {
+      if (l.length < 2 || !/multiple/i.test(e.message)) throw e;
+      const html = l.map((p) => `<img src="${p.images[0]}">`).join("");
+      await navigator.clipboard.write([new ClipboardItem({ "text/html": new Blob([html], { type: "text/html" }) })]);
+      say(`Đã copy ${l.length} ảnh theo kiểu trang web. Sang Zalo dán thử, xem có ra ảnh không.`);
+    }
+  } catch (e) { say("Không copy được: " + e.message); }
+};
+
+// Nút 3: một ảnh lưới có mã, size, giá
+$("b3").onclick = async () => {
+  const n = sel().length;
+  try {
+    await navigator.clipboard.write([new ClipboardItem({ "image/png": sheet(sel()) })]);
+    say(`Đã copy 1 ảnh ghép ${n} đôi. Sang Zalo và dán.`);
+  } catch (e) { say("Không copy được: " + e.message); }
+};
+
+(async () => {
+  try {
+    const r = await fetch(`${URL_}/rest/v1/products?select=code,size_eu,price,images,locked_until&status=eq.available&is_sample=eq.false&order=code`, { headers: { apikey: KEY } });
+    if (!r.ok) throw new Error("mã " + r.status);
+    all = (await r.json()).filter((p) => p.images.length && !(p.locked_until && new Date(p.locked_until) > new Date()));
+    const count = (s) => all.filter((p) => Number(p.size_eu) === s).length;
+    size = [...new Set(all.map((p) => Number(p.size_eu)))].sort((a, b) => count(b) - count(a))[0] ?? null; // mở sẵn size nhiều đôi nhất
+    picked = new Set(shown().map((p) => p.code));
+    paint();
+  } catch (e) { say("Không tải được danh sách giày: " + e.message); }
+})();
+</script>
+</body>
+</html>
