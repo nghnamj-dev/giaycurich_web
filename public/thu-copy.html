@@ -25,13 +25,14 @@ button:disabled{opacity:.5}
 .bar{position:fixed;left:0;right:0;bottom:0;background:var(--off);border-top:2px solid var(--ink);padding:10px 14px calc(10px + env(safe-area-inset-bottom))}
 .bar>div{max-width:872px;margin:auto;display:grid;gap:8px}
 .go{background:var(--sage)}
+.phone #msg{order:-3}.phone #b2{order:-2}.phone #b4{order:-1}
 #msg{font-size:14px;font-weight:700;min-height:20px}
 </style>
 </head>
 <body>
 <h1>Bản thử: gửi ảnh cho khách</h1>
 <p>Chỉ hiện đôi còn hàng. Bấm vào ảnh để bỏ chọn.</p>
-<p id="tip" hidden><b>iPhone:</b> bấm nút 1, trong bảng hiện ra chọn <b>Lưu hình ảnh</b> (kéo xuống nếu chưa thấy). Sau đó mở Zalo, Messenger, Instagram… và chọn các ảnh mới nhất để gửi.</p>
+<p id="tip" hidden>Bấm <b>Copy ảnh rời</b>, bấm <b>Kiểm tra</b> để xem máy đã giữ đủ ảnh chưa, rồi mở Messenger, Zalo, Instagram… giữ ô chat và chọn Dán.</p>
 <div class="chips" id="sizes"></div>
 <div class="grid" id="grid"></div>
 <div class="bar"><div>
@@ -39,6 +40,7 @@ button:disabled{opacity:.5}
   <button class="go" id="b1" disabled></button>
   <button id="b2" disabled></button>
   <button id="b3" disabled></button>
+  <button id="b4" hidden>Kiểm tra: đã copy được mấy ảnh?</button>
 </div></div>
 <script>
 const URL_ = "https://kfchwybikwebtmpjpadl.supabase.co", KEY = "sb_publishable_qehgRC8gfjCOKMAEE8bSEg_F8bIaHdC";
@@ -46,7 +48,9 @@ const BATCH = 10; // Chrome chỉ cho chia sẻ tối đa 10 ảnh mỗi lần
 const $ = (id) => document.getElementById(id);
 const phone = /iPhone|iPad|Android/i.test(navigator.userAgent) || (navigator.maxTouchPoints > 1 && /Mac/.test(navigator.platform));
 const vnd = (n) => Number(n).toLocaleString("vi-VN") + "đ";
-$("tip").hidden = !phone;
+$("tip").hidden = $("b4").hidden = !phone;
+document.body.classList.toggle("phone", phone);
+if (phone) { $("b1").className = ""; $("b2").className = "go"; }
 let all = [], size = null, picked = new Set(), sent = 0;
 const cache = new Map(); // mã -> Promise<{jpg, bmp}>
 const ready = new Map(); // mã -> {jpg, bmp} đã tải xong
@@ -116,10 +120,10 @@ function bar() {
   const ok = n > 0 && l.every((p) => ready.has(p.code));
   const rounds = Math.ceil(n / BATCH);
   $("b1").textContent = phone
-    ? `1. Lưu ${part.length} ảnh rời vào máy${rounds > 1 ? ` (đợt ${sent / BATCH + 1}/${rounds})` : ""}`
-    : `1. Lưu ${n} ảnh vào thư mục`;
-  $("b2").textContent = `2. Copy ${n} ảnh rời`;
-  $("b3").textContent = `3. Copy 1 ảnh ghép ${n} đôi`;
+    ? `Lưu ${part.length} ảnh rời vào máy${rounds > 1 ? ` (đợt ${sent / BATCH + 1}/${rounds})` : ""}`
+    : `Lưu ${n} ảnh vào thư mục`;
+  $("b2").textContent = `Copy ${n} ảnh rời`;
+  $("b3").textContent = `Copy 1 ảnh ghép ${n} đôi`;
   for (const id of ["b1", "b2", "b3"]) $(id).disabled = !ok;
 }
 
@@ -177,6 +181,15 @@ $("b2").onclick = async () => {
       say(`Đã copy ${l.length} ảnh theo kiểu trang web. Sang ứng dụng nhắn tin dán thử, xem có ra ảnh không.`);
     }
   } catch (e) { say("Không copy được: " + e.message); }
+};
+
+// Đếm lại số ảnh đang nằm trong bộ nhớ copy, để biết lỗi ở khâu copy hay ở ứng dụng nhận
+$("b4").onclick = async () => {
+  try {
+    const items = await navigator.clipboard.read();
+    const n = items.filter((i) => i.types.some((t) => t.startsWith("image/"))).length;
+    say(`Máy đang giữ ${n} ảnh rời.`);
+  } catch (e) { say("Không kiểm tra được: " + e.message); }
 };
 
 // Nút 3: một ảnh lưới có mã, size, giá
