@@ -183,3 +183,26 @@
 .adm-frames > div { display: grid; gap: 6px; align-content: start; }
 .adm-frames canvas { width: 100%; height: auto; display: block; border-radius: 8px; border: 1.5px solid var(--line); }
 @media (max-width: 759px) { .adm-igp__cap { max-height: 6.4em; overflow-y: auto; } }
+
+/* Tab Gửi khách */
+.adm-send__head h2 { font-size: 19px; margin: 12px 0 4px; }
+.adm-send__all { display: inline-flex; align-items: center; gap: 10px; font-weight: 700; padding: 8px 2px; margin-bottom: 6px; cursor: pointer; }
+.adm .adm-send__all input { width: 24px; height: 24px; margin: 0; padding: 0; accent-color: var(--sage-deep); cursor: pointer; }
+.adm-send__grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(105px, 1fr)); gap: 10px; }
+.adm-send__grid.is-detail { grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); }
+.adm-send__it { position: relative; border: 2px solid var(--ink); border-radius: 10px; background: #fff; overflow: hidden; opacity: .5; }
+.adm-send__it.is-on { opacity: 1; box-shadow: 0 0 0 3px var(--sage); }
+.adm-send__open { display: block; width: 100%; padding: 0; border: 0; background: none; font: inherit; color: inherit; text-align: left; cursor: pointer; }
+.adm-send__open img { display: block; width: 100%; aspect-ratio: 1; object-fit: cover; background: var(--sage-soft); }
+.is-detail .adm-send__open img { aspect-ratio: 3 / 4; }
+.adm-send__open span { display: block; padding: 5px 7px; font-size: 12px; font-weight: 700; line-height: 1.35; }
+.adm-send__tick { position: absolute; top: 0; right: 0; width: 46px; height: 46px; padding: 0; border: 0; background: none; display: grid; place-items: center; cursor: pointer; }
+.adm-send__tick i { width: 28px; height: 28px; border: 2px solid var(--ink); border-radius: 50%; background: #fff; color: var(--ink); display: grid; place-items: center; font: 700 14px system-ui; }
+.is-on .adm-send__tick i { background: var(--sage); }
+.adm-send__go { position: sticky; bottom: 0; z-index: 5; background: var(--off); border-top: 2px solid var(--ink); padding: 10px 14px calc(10px + env(safe-area-inset-bottom)); margin: 16px -14px 0; font-size: 14px; }
+.adm-send__go > div, .adm-send__warn .adm-card > div { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 8px; }
+.adm-send__go .adm-btn, .adm-send__warn .adm-btn { padding: 12px 8px; font-size: 16px; }
+.adm-send__go .adm-btn:disabled { cursor: default; }
+.adm-send__warn { place-items: center; }
+.adm-send__warn .adm-card { width: min(400px, 100%); margin: 0; }
+.adm-send__warn h3 { margin: 0 0 6px; font-size: 19px; line-height: 1.35; }
