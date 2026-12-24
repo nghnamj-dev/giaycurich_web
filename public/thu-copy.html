@@ -39,6 +39,9 @@ button:disabled{opacity:.5}
 .all{display:inline-flex;align-items:center;gap:10px;font-weight:700;padding:8px 4px;margin-bottom:8px;cursor:pointer}
 .all[hidden]{display:none}
 .all input{width:24px;height:24px;margin:0;accent-color:#6f8560;cursor:pointer}
+dialog{border:2px solid var(--ink);border-radius:16px;background:var(--off);color:var(--ink);padding:18px;width:min(400px,calc(100vw - 32px))}
+dialog::backdrop{background:rgba(29,33,27,.5)}
+dialog h2{font-size:19px;line-height:1.35;margin:0 0 6px}
 #msg{font-size:14px;font-weight:700;min-height:20px}
 </style>
 </head>
@@ -56,6 +59,11 @@ button:disabled{opacity:.5}
   <div id="msg">Đang tải…</div>
   <div class="two"><button class="go" id="b2" disabled></button><button id="b3" disabled></button></div>
 </div></div>
+<dialog id="warn" aria-labelledby="warnt">
+  <h2 id="warnt">Nên gộp tối đa 9 ảnh để có chất lượng cao nhất</h2>
+  <p id="many"></p>
+  <div class="two"><button id="stop">Quay lại</button><button class="go" id="goon">Tiếp tục</button></div>
+</dialog>
 <script>
 const URL_ = "https://kfchwybikwebtmpjpadl.supabase.co", KEY = "sb_publishable_qehgRC8gfjCOKMAEE8bSEg_F8bIaHdC";
 const $ = (id) => document.getElementById(id);
@@ -211,13 +219,22 @@ $("b2").onclick = async () => {
 };
 
 // Copy ảnh gộp: một ảnh lưới có mã, size, giá
-$("b3").onclick = async () => {
+async function copySheet() {
   const n = sel().length;
   try {
     await navigator.clipboard.write([new ClipboardItem({ "image/png": sheet(sel()) })]);
     say(`Đã copy 1 ảnh gộp ${n} ${open ? "ảnh" : "đôi"}. Sang ứng dụng nhắn tin và dán.`);
   } catch (e) { say("Không copy được: " + e.message); }
+}
+// Quá 9 ảnh thì mỗi ảnh trong ảnh gộp bị nhỏ đi, nên nhắc trước; bấm "Tiếp tục" vẫn copy
+$("b3").onclick = () => {
+  const n = sel().length;
+  if (n <= 9) return copySheet();
+  $("many").textContent = `Bạn đang chọn ${n} ảnh.`;
+  $("warn").showModal();
 };
+$("goon").onclick = () => { $("warn").close(); copySheet(); };
+$("stop").onclick = () => $("warn").close();
 
 (async () => {
   try {
