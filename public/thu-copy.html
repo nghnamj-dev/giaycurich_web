@@ -36,6 +36,9 @@ button:disabled{opacity:.5}
 .bar>div{max-width:872px;margin:auto;display:grid;gap:8px}
 .go{background:var(--sage)}
 .two{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.all{display:inline-flex;align-items:center;gap:10px;font-weight:700;padding:8px 4px;margin-bottom:8px;cursor:pointer}
+.all[hidden]{display:none}
+.all input{width:24px;height:24px;margin:0;accent-color:#6f8560;cursor:pointer}
 #msg{font-size:14px;font-weight:700;min-height:20px}
 </style>
 </head>
@@ -47,6 +50,7 @@ button:disabled{opacity:.5}
 <div class="chips" id="sizes"></div>
 <button id="back" hidden>← Quay lại danh sách</button>
 <p id="head" hidden></p>
+<label class="all" id="allbox"><input type="checkbox" id="all"> <span id="allt"></span></label>
 <div class="grid" id="grid"></div>
 <div class="bar"><div>
   <div id="msg">Đang tải…</div>
@@ -126,6 +130,13 @@ function show(p) {
   listScroll = scrollY; open = p; shots = new Set(p.images);
   paint(); scrollTo(0, 0);
 }
+// Ô chọn tất cả: áp dụng cho các đôi đang lọc, hoặc các ảnh của đôi đang mở
+const keys = () => (open ? open.images : shown().map((p) => p.code));
+$("all").onchange = (e) => {
+  const set = open ? shots : picked;
+  for (const k of keys()) e.target.checked ? set.add(k) : set.delete(k);
+  paint();
+};
 $("back").onclick = () => { open = null; paint(); scrollTo(0, listScroll); };
 $("q").oninput = (e) => { query = e.target.value.trim(); picked = new Set(shown().map((p) => p.code)); paint(); };
 
@@ -141,6 +152,11 @@ function paint() {
   document.body.classList.toggle("detail", !!open);
   $("back").hidden = $("head").hidden = !open;
   if (open) $("head").textContent = `${open.code} · size ${Number(open.size_eu)} · ${vnd(open.price)} · ${open.images.length} ảnh`;
+  const ks = keys(), on = ks.filter((k) => (open ? shots : picked).has(k)).length;
+  $("allbox").hidden = !ks.length;
+  $("all").checked = on > 0 && on === ks.length;
+  $("all").indeterminate = on > 0 && on < ks.length;
+  $("allt").textContent = `${on === ks.length ? "Bỏ chọn tất cả" : "Chọn tất cả"} (${on}/${ks.length})`;
   $("grid").replaceChildren(...(open
     ? shotsOf(open).map((x, i) => tile(x.url, `Ảnh ${i + 1}`, shots, x.url, null))
     : shown().map((p) => tile(p.images[0], `${p.code} · ${Number(p.size_eu)} · ${vnd(p.price)}`, picked, p.code, () => show(p)))));
