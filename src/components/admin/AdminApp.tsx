@@ -16,6 +16,7 @@ import { Telegram } from "./Telegram";
 import { Notify } from "./Notify";
 import { Instagram } from "./Instagram";
 import { SendPhotos } from "./SendPhotos";
+import { InstallApp } from "./InstallApp";
 
 export type Role = "owner" | "staff";
 type Tab = "orders" | "products" | "send" | "instagram" | "staff" | "telegram" | "notify";
@@ -59,6 +60,7 @@ export function AdminApp() {
           </nav>
         )}
         <div className="adm-me">
+          <InstallApp />
           <span>{session.user.email}{role === "owner" ? " · chủ shop" : role === "staff" ? " · nhân viên" : ""}</span>
           <button className="adm-link" onClick={() => sb().auth.signOut()}>Đăng xuất</button>
         </div>
