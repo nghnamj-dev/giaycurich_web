@@ -206,3 +206,17 @@
 .adm-send__warn { place-items: center; }
 .adm-send__warn .adm-card { width: min(400px, 100%); margin: 0; }
 .adm-send__warn h3 { margin: 0 0 6px; font-size: 19px; line-height: 1.35; }
+
+/* Ô Sửa ảnh (ảnh gắn sai mã) */
+.adm-fix { z-index: 60; }
+.adm-fix fieldset { border: 0; padding: 0; margin: 0; min-width: 0; }
+.adm-fix__who { margin: 8px 0 12px; font-size: 15px; line-height: 1.5; }
+.adm-fix .adm-row { align-items: center; }
+.adm-fix__grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); gap: 10px; margin: 12px 0; }
+.adm-fix__grid figure { position: relative; margin: 0; border: 2px solid var(--line); border-radius: 10px; overflow: hidden; background: #fff; }
+.adm-fix__grid figure.is-new { border-color: var(--sage-deep); }
+.adm-fix__grid img { display: block; width: 100%; aspect-ratio: 1; object-fit: cover; background: var(--sage-soft); }
+.adm-fix__grid figure > span { position: absolute; top: 6px; left: 6px; background: rgba(0,0,0,.65); color: #fff; font-size: 12px; font-weight: 700; border-radius: 999px; padding: 2px 8px; }
+.adm-fix__grid figcaption { display: grid; grid-template-columns: 1fr 1.4fr 1.2fr 1fr; }
+.adm-fix__grid figcaption > * { display: grid; place-items: center; min-height: 40px; padding: 0; border: 0; background: none; font: inherit; font-size: 13px; font-weight: 700; color: var(--ink); cursor: pointer; }
+.adm-fix__grid figcaption > :disabled { opacity: .3; cursor: default; }

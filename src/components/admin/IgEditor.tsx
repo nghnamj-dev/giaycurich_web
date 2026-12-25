@@ -7,7 +7,7 @@ import { FramePreview } from "./FramePreview";
 const MAX = 2200; // giới hạn caption của Instagram
 const MAX_TAGS = 5; // Instagram giới hạn 5 hashtag mỗi bài (từ 12/2025)
 
-export function IgEditor({ code, handle, images, caption, template, frames, text: info, pick, auto, onClose, onSave }: {
+export function IgEditor({ code, handle, images, caption, template, frames, text: info, pick, auto, onClose, onSave, onFixPhotos }: {
   code: string; handle: string; images: string[]; caption: string;
   /** Caption mẫu đã điền sẵn; có thì hiện nút quay về mẫu. */
   template?: string;
@@ -18,6 +18,8 @@ export function IgEditor({ code, handle, images, caption, template, frames, text
   /** Khung và tên web tự chọn. */
   auto?: FramePick;
   onClose: () => void; onSave: (caption: string, pick: FramePick) => void;
+  /** Mở ô Sửa ảnh (ảnh gắn sai đôi); không có khi đôi đã bị xóa. */
+  onFixPhotos?: () => void;
 }) {
   const [text, setText] = useState(caption);
   const [f, setF] = useState(pick);
@@ -57,6 +59,7 @@ export function IgEditor({ code, handle, images, caption, template, frames, text
             <p className="adm-igp__cap"><b>{name}</b> {text}</p>
           </div>
           <div className="adm-igp__edit">
+            {onFixPhotos && <button type="button" className="adm-btn adm-btn--ghost" onClick={onFixPhotos}>Ảnh sai đôi? Sửa ảnh</button>}
             {canFrame && (
               <fieldset className="adm-igp__fr">
                 <legend>Khung ảnh đầu</legend>
@@ -80,7 +83,6 @@ export function IgEditor({ code, handle, images, caption, template, frames, text
             <small className={text.length > MAX ? "adm-ig-err" : ""}>{text.length.toLocaleString("vi-VN")}/2.200 ký tự</small>
             {tags > MAX_TAGS && <small className="adm-ig-err">Đang có {tags} hashtag, Instagram chỉ cho tối đa {MAX_TAGS}.</small>}
             {template != null && text !== template && <button type="button" className="adm-link" onClick={() => setText(template)}>Dùng lại caption mẫu</button>}
-            <small>Muốn đổi ảnh hoặc thứ tự ảnh: vào mục Giày, bấm Sửa ở đôi {code}.</small>
           </div>
         </div>
         <footer>

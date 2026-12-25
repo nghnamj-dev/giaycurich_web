@@ -10,13 +10,16 @@ import { sb, publicImageUrl } from "@/lib/sb-browser";
 import { vnd, fmtSize } from "@/lib/format";
 import type { Role } from "./AdminApp";
 import { IgEditor } from "./IgEditor";
+import { FixPhotos } from "./FixPhotos";
 import { IgFrames, mergeFrames } from "./IgFrames";
 import { frameName } from "./frameName";
 import { DEFAULT_POS, readFrame, removeFramed, saveFramed, slotForSize, type FramePick, type Frames, type FrameText } from "./frames";
 
 type Acc = "men" | "women";
 type Prod = { code: string; name: string; brand: string; gender: "nam" | "nu" | "unisex"; size_eu: number; length_cm: number; price: number; condition_pct: number; images: string[]; status: string; is_sample: boolean };
-type Post = { id: number; product_code: string; account: Acc; price: number; caption: string; cover: string | null; frame: FramePick | null; status: "queued" | "posting" | "posted" | "failed"; error: string | null; permalink: string | null; created_at: string; posted_at: string | null };
+/** photo: ảnh giày đã dùng để ghép khung. Khác ảnh đầu hiện tại của đôi đó → ảnh có khung đã cũ, phải ghép lại. */
+type SavedPick = FramePick & { photo?: string };
+type Post = { id: number; product_code: string; account: Acc; price: number; caption: string; cover: string | null; frame: SavedPick | null; status: "queued" | "posting" | "posted" | "failed"; error: string | null; permalink: string | null; created_at: string; posted_at: string | null };
 type AccStatus = { account: Acc; handle: string; username?: string | null; used?: number | null; total?: number; missing?: string[]; error?: string };
 /** caption, frame: chỉ có khi đã sửa riêng cho đôi này; không có thì dùng caption mẫu và khung tự chọn. */
 type Draft = { on: boolean; price: number; account: Acc; caption?: string; frame?: FramePick };
@@ -44,13 +47,23 @@ async function api<T>(path: string, init: RequestInit = {}) {
   return (await res.json().catch(() => ({ error: `HTTP ${res.status}` }))) as T & { error?: string };
 }
 
+/** Bài có khung nhưng ảnh có khung không còn khớp ảnh đầu hiện tại của đôi đó (vừa sửa ảnh sai mã, up lại từ Telegram…). */
+const stale = (x: Post, images: string[] | undefined) => !!x.frame?.slot && !!images?.length && (!x.cover || x.frame.photo !== images[0]);
+/** Khung đã lưu của bài. Ảnh đã đổi thì vị trí và độ phóng chỉnh cho ảnh cũ không còn đúng → về mặc định. */
+const postPick = (x: Post, images?: string[]): FramePick => {
+  if (!x.frame) return { slot: null, name: "", pos: DEFAULT_POS, zoom: 1 };
+  const { photo, slot, name, pos, zoom } = x.frame;
+  return photo && images?.length && photo !== images[0] ? { slot, name, pos: DEFAULT_POS, zoom: 1 } : { slot, name, pos, zoom };
+};
+
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
 export function Instagram({ role }: { role: Role }) {
   const [accs, setAccs] = useState<AccStatus[] | null>(null);
   const [tpl, setTpl] = useState<Record<Acc, string>>({ men: "", women: "" });
   const [tplEdit, setTplEdit] = useState<Record<Acc, string> | null>(null);
-  const [prods, setProds] = useState<Prod[]>([]);
+  const [all, setAll] = useState<Prod[]>([]);
+  const prods = useMemo(() => all.filter((x) => x.status !== "hidden" && x.images.length > 0), [all]);
   const [posts, setPosts] = useState<Post[]>([]);
   const [draft, setDraft] = useState<Record<string, Draft>>({});
   const [view, setView] = useState<"todo" | "queue" | "done">("todo");
@@ -62,6 +75,7 @@ export function Instagram({ role }: { role: Role }) {
   const [running, setRunning] = useState(false);
   const [log, setLog] = useState<string[]>([]);
   const [msg, setMsg] = useState("");
+  const [fix, setFix] = useState("");
   const [editing, setEditing] = useState<{ kind: "draft"; code: string } | { kind: "post"; id: number } | null>(null);
   const stop = useRef(false);
   const [loadedAt, setLoadedAt] = useState(0);
@@ -76,7 +90,7 @@ export function Instagram({ role }: { role: Role }) {
     const [s, p, h] = await Promise.all([
       sb().from("ig_settings").select("caption_men, caption_women, frames").eq("id", 1).maybeSingle(),
       sb().from("products").select("code, name, brand, gender, size_eu, length_cm, price, condition_pct, images, status, is_sample")
-        .eq("is_sample", false).neq("status", "hidden")
+        .eq("is_sample", false)
         .order("imported_at", { ascending: false, nullsFirst: false }).order("import_row", { ascending: true }).order("published_at", { ascending: false }),
       sb().from("ig_posts").select("*").order("created_at", { ascending: false }).limit(500),
     ]);
@@ -86,7 +100,7 @@ export function Instagram({ role }: { role: Role }) {
       const f = (s.data.frames ?? {}) as Record<string, unknown>;
       setCustom({ nam: readFrame(f.nam) ?? undefined, nu: readFrame(f.nu) ?? undefined });
     }
-    setProds(((p.data as Prod[]) ?? []).filter((x) => x.images.length > 0));
+    setAll((p.data as Prod[]) ?? []);
     setPosts((h.data as Post[]) ?? []);
     setLoadedAt(Date.now());
   }, []);
@@ -99,7 +113,7 @@ export function Instagram({ role }: { role: Role }) {
     for (const p of posts) m.set(p.product_code, [...(m.get(p.product_code) ?? []), p]);
     return m;
   }, [posts]);
-  const prodBy = useMemo(() => new Map(prods.map((p) => [p.code, p])), [prods]);
+  const prodBy = useMemo(() => new Map(all.map((p) => [p.code, p])), [all]);
 
   // nữ → @giaycuxinh.sg, nam → @giaycurich.sg; unisex: size EU 39 trở xuống → trang nữ (đổi lại được từng đôi)
   const defAcc = (p: Prod): Acc => (p.gender === "nu" || (p.gender === "unisex" && Number(p.size_eu) <= 39) ? "women" : "men");
@@ -132,6 +146,22 @@ export function Instagram({ role }: { role: Role }) {
     else { setTpl(tplEdit); setTplEdit(null); setMsg("Đã lưu caption mẫu."); }
   }
 
+  /** Ảnh đầu của đôi này đã đổi sau khi lưu bài → ghép lại khung bằng ảnh mới trước khi đăng. */
+  async function refreshCover(post: Post) {
+    const { data, error } = await sb().from("products").select("code, name, brand, gender, size_eu, length_cm, price, condition_pct, images, status, is_sample").eq("code", post.product_code).maybeSingle();
+    if (error) throw new Error(error.message);
+    const p = data as Prod | null;
+    if (!p || !stale(post, p.images)) return;
+    await remakeCover(post, p, postPick(post, p.images));
+  }
+  /** Ghép khung mới, ghi vào bài, rồi bỏ ảnh có khung cũ. */
+  async function remakeCover(post: Post, p: Prod, f: FramePick, caption = post.caption) {
+    const cover = f.slot ? await saveFramed(p.code, frames[f.slot], p.images[0], frameText(p, f.name, post.price), f) : null;
+    const { data, error } = await sb().from("ig_posts").update({ caption, cover, frame: { ...f, photo: p.images[0] } }).eq("id", post.id).in("status", ["queued", "failed"]).select("id");
+    if (error || !data?.length) { await removeFramed([cover]); throw new Error(error?.message ?? "bài này đang đăng hoặc đã đăng"); }
+    await removeFramed([post.cover]);
+  }
+
   /** Đăng lần lượt các bài trong hàng chờ (theo id), dừng được giữa chừng. */
   async function runQueue(items: Post[]) {
     if (!items.length) return;
@@ -143,6 +173,8 @@ export function Instagram({ role }: { role: Role }) {
       const id = post.id;
       const tag = `(${i + 1}/${items.length}) ${post.product_code} → ${HANDLE[post.account]}`;
       push(`⏳ ${tag}: đang đăng…`);
+      try { await refreshCover(post); }
+      catch (e) { lines[lines.length - 1] = `❌ ${tag}: chưa đăng, không ghép lại được khung theo ảnh mới (${(e as Error).message})`; setLog([...lines]); continue; }
       const r = await api<{ ok?: boolean; permalink?: string | null }>("/api/ig/publish", { method: "POST", body: JSON.stringify({ id }) })
         .catch((e) => ({ error: String(e) }) as { error: string; ok?: boolean; permalink?: string | null });
       lines[lines.length - 1] = r.ok ? `✅ ${tag}: đã đăng${r.permalink ? ` · ${r.permalink}` : ""}` : `❌ ${tag}: ${r.error}`;
@@ -180,7 +212,7 @@ export function Instagram({ role }: { role: Role }) {
       setMaking(`Đang ghép khung ${i + 1}/${picked.length}…`);
       try {
         const cover = f.slot ? await saveFramed(p.code, frames[f.slot], p.images[0], frameText(p, f.name, d(p).price), f) : null;
-        rows.push({ product_code: p.code, account: d(p).account, price: d(p).price, caption: captionOf(p), cover, frame: f });
+        rows.push({ product_code: p.code, account: d(p).account, price: d(p).price, caption: captionOf(p), cover, frame: { ...f, photo: p.images[0] } });
       } catch (e) {
         setMaking(""); setMsg(`Không ghép được khung cho ${p.code}: ${(e as Error).message}. Chưa có đôi nào được lưu, bạn thử lại nhé.`);
         await undo(); return;
@@ -206,19 +238,15 @@ export function Instagram({ role }: { role: Role }) {
   /** Sửa caption và khung của bài còn trong hàng chờ. Đổi khung thì ghép lại ảnh mới rồi bỏ ảnh cũ. */
   async function savePost(post: Post, caption: string, f: FramePick) {
     const p = prodBy.get(post.product_code);
-    const redo = !!p && !same(f, postPick(post));
-    let cover = post.cover;
+    const redo = !!p?.images.length && (!same(f, postPick(post)) || stale(post, p.images));
     try {
       if (redo) {
         setMaking("Đang ghép lại khung…");
-        cover = f.slot ? await saveFramed(p.code, frames[f.slot], p.images[0], frameText(p, f.name, post.price), f) : null;
+        await remakeCover(post, p, f, caption);
+      } else {
+        const { data, error } = await sb().from("ig_posts").update({ caption }).eq("id", post.id).in("status", ["queued", "failed"]).select("id");
+        if (error || !data?.length) throw new Error(error?.message ?? "bài này đang đăng hoặc đã đăng");
       }
-      const { data, error } = await sb().from("ig_posts").update({ caption, ...(redo ? { cover, frame: f } : {}) }).eq("id", post.id).in("status", ["queued", "failed"]).select("id");
-      if (error || !data?.length) {
-        if (redo) await removeFramed([cover]);
-        throw new Error(error?.message ?? "bài này đang đăng hoặc đã đăng");
-      }
-      if (redo) await removeFramed([post.cover]);
       setMsg("Đã lưu bài."); load();
     } catch (e) { setMsg(`Không lưu được bài: ${(e as Error).message}`); }
     setMaking("");
@@ -235,7 +263,6 @@ export function Instagram({ role }: { role: Role }) {
     if (error) setMsg(error.message); else load();
   }
 
-  const postPick = (x: Post): FramePick => x.frame ?? { slot: null, name: "", pos: DEFAULT_POS, zoom: 1 };
   const editDraft = editing?.kind === "draft" ? prodBy.get(editing.code) : undefined;
   const editPost = editing?.kind === "post" ? posts.find((x) => x.id === editing.id) : undefined;
   const editPostProd = editPost && prodBy.get(editPost.product_code);
@@ -245,6 +272,7 @@ export function Instagram({ role }: { role: Role }) {
 
   return (
     <section>
+      {fix && <FixPhotos key={fix} code={fix} onClose={() => setFix("")} onChanged={(m, removed) => { if (m) setMsg(m); if (removed) setEditing(null); load(); }} />}
       <div className="adm-bar">
         <h2>Đăng Instagram</h2>
         <input className="adm-search" placeholder="Tìm mã, tên, hãng…" value={q} onChange={(e) => setQ(e.target.value)} />
@@ -380,13 +408,13 @@ export function Instagram({ role }: { role: Role }) {
 
       {editDraft && (
         <IgEditor key={editDraft.code} code={editDraft.code} handle={HANDLE[d(editDraft).account]} images={editDraft.images} caption={captionOf(editDraft)}
-          frames={frames} text={frameText(editDraft, "", d(editDraft).price)} pick={pickOf(editDraft)} auto={autoFrame(editDraft)}
+          frames={frames} text={frameText(editDraft, "", d(editDraft).price)} onFixPhotos={() => setFix(editDraft.code)} pick={pickOf(editDraft)} auto={autoFrame(editDraft)}
           template={fillCaption(tpl[d(editDraft).account], editDraft, d(editDraft).price)} onClose={() => setEditing(null)}
           onSave={(c, f) => { const base = fillCaption(tpl[d(editDraft).account], editDraft, d(editDraft).price); setD(editDraft, { on: true, caption: c === base ? undefined : c, frame: same(f, autoFrame(editDraft)) ? undefined : f }); setEditing(null); }} />
       )}
       {editPost && (
         <IgEditor key={editPost.id} code={editPost.product_code} handle={HANDLE[editPost.account]} images={editPostProd?.images ?? []} caption={editPost.caption}
-          frames={frames} text={editPostProd && frameText(editPostProd, "", editPost.price)} pick={postPick(editPost)} auto={editPostProd && autoFrame(editPostProd)}
+          frames={frames} text={editPostProd && frameText(editPostProd, "", editPost.price)} onFixPhotos={editPostProd && !running ? () => setFix(editPost.product_code) : undefined} pick={postPick(editPost, editPostProd?.images)} auto={editPostProd && autoFrame(editPostProd)}
           onClose={() => setEditing(null)} onSave={(c, f) => { savePost(editPost, c, f); setEditing(null); }} />
       )}
     </section>
@@ -402,7 +430,7 @@ function PostList({ list, prodBy, onRemove, onReset, onEdit, running, now }: { l
         return (
           <article key={x.id} className="adm-prod adm-ig-post">
             {/* eslint-disable-next-line @next/next/no-img-element */}
-            <img src={x.cover ? publicImageUrl(x.cover) : p?.images[0] ?? ""} alt="" loading="lazy" />
+            <img src={(x.status !== "posted" && stale(x, p?.images) ? p?.images[0] : x.cover ? publicImageUrl(x.cover) : p?.images[0]) || undefined} alt="" loading="lazy" />
             <div>
               <b>{x.product_code}</b> → {HANDLE[x.account]}{" "}
               {x.status === "posted" ? <span className="adm-tag">đã đăng</span>
@@ -411,6 +439,8 @@ function PostList({ list, prodBy, onRemove, onReset, onEdit, running, now }: { l
                 : <span className="adm-tag adm-tag--warn">chờ đăng</span>}
               <p>{p?.name ?? ""} · {vnd(x.price)}</p>
               {x.error && <small className="adm-ig-err">{x.error}</small>}
+              {x.status !== "posted" && p && !p.images.length && <small className="adm-ig-err">Đã gỡ ảnh sai, đang chờ ảnh đúng nên chưa đăng được</small>}
+              {x.status !== "posted" && x.frame?.photo && stale(x, p?.images) && <small>Ảnh vừa đổi, khung sẽ tự ghép lại khi đăng</small>}
               {x.posted_at && <small>{new Date(x.posted_at).toLocaleString("vi-VN")}</small>}
             </div>
             <div className="adm-prod__act">
