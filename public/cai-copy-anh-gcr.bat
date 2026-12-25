@@ -90,7 +90,20 @@ $file = Join-Path $dir 'copy.ps1'
 New-Item -Force -Path "$key\shell\open\command" | Out-Null
 Set-Item -Path $key -Value 'URL:GCR copy anh'
 New-ItemProperty -Force -Path $key -Name 'URL Protocol' -Value '' | Out-Null
-$ps = Join-Path $env:SystemRoot 'System32\WindowsPowerShell\v1.0\powershell.exe'
-Set-Item -Path "$key\shell\open\command" -Value ('"{0}" -NoProfile -Sta -WindowStyle Hidden -ExecutionPolicy Bypass -File "{1}" "%1"' -f $ps, $file)
+# Gọi thẳng powershell.exe thì Windows hiện một bảng đen mỗi lần copy, nên đi qua wscript.exe
+# (không có cửa sổ) để mở nó ẩn ngay từ đầu.
+$start = @'
+var link = WScript.Arguments.length ? WScript.Arguments(0) : '';
+// Chi chuyen tiep link toan ky tu an toan; link la thanh link rong de copy.ps1 bao loi.
+if (!/^gcrcopy:[A-Za-z0-9._\/,-]+$/.test(link)) link = 'gcrcopy:';
+var shell = new ActiveXObject('WScript.Shell');
+var dir = WScript.ScriptFullName.replace(/[^\\]+$/, '');
+var ps = shell.ExpandEnvironmentStrings('%SystemRoot%') + '\\System32\\WindowsPowerShell\\v1.0\\powershell.exe';
+shell.Run('"' + ps + '" -NoProfile -Sta -WindowStyle Hidden -ExecutionPolicy Bypass -File "' + dir + 'copy.ps1" "' + link + '"', 0, false);
+'@
+$startFile = Join-Path $dir 'chay-an.js'
+[IO.File]::WriteAllText($startFile, $start, [Text.Encoding]::ASCII)
+$ws = Join-Path $env:SystemRoot 'System32\wscript.exe'
+Set-Item -Path "$key\shell\open\command" -Value ('"{0}" //E:JScript //Nologo "{1}" "%1"' -f $ws, $startFile)
 Write-Host ''
 Write-Host 'Đã cài xong. Quay lại trang web, bấm "Copy ảnh rời", rồi sang Zalo bấm Ctrl+V.'
