@@ -16,10 +16,11 @@ import { Telegram } from "./Telegram";
 import { Notify } from "./Notify";
 import { Instagram } from "./Instagram";
 import { SendPhotos } from "./SendPhotos";
+import { Labels } from "./Labels";
 import { InstallApp } from "./InstallApp";
 
 export type Role = "owner" | "staff";
-type Tab = "orders" | "products" | "send" | "instagram" | "staff" | "telegram" | "notify";
+type Tab = "orders" | "products" | "send" | "labels" | "instagram" | "staff" | "telegram" | "notify";
 
 export function AdminApp() {
   const [session, setSession] = useState<Session | null>(null);
@@ -53,6 +54,7 @@ export function AdminApp() {
             <button className={tab === "orders" ? "is-on" : ""} onClick={() => setTab("orders")}>Đơn hàng</button>
             <button className={tab === "products" ? "is-on" : ""} onClick={() => setTab("products")}>Giày</button>
             <button className={tab === "send" ? "is-on" : ""} onClick={() => setTab("send")}>Gửi khách</button>
+            <button className={tab === "labels" ? "is-on" : ""} onClick={() => setTab("labels")}>In tem</button>
             <button className={tab === "instagram" ? "is-on" : ""} onClick={() => setTab("instagram")}>Instagram</button>
             {role === "owner" && <button className={tab === "staff" ? "is-on" : ""} onClick={() => setTab("staff")}>Nhân viên</button>}
             {role === "owner" && <button className={tab === "telegram" ? "is-on" : ""} onClick={() => setTab("telegram")}>Telegram</button>}
@@ -76,6 +78,7 @@ export function AdminApp() {
         ) : tab === "orders" ? <Orders role={role} />
           : tab === "products" ? <Products role={role} />
           : tab === "send" ? <SendPhotos />
+          : tab === "labels" ? <Labels />
           : tab === "instagram" ? <Instagram role={role} />
           : tab === "staff" ? <Staff /> : tab === "notify" ? <Notify /> : <Telegram />}
       </main>
