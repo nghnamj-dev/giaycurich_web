@@ -59,12 +59,17 @@ export function Orders({ role }: { role: Role }) {
   const [q, setQ] = useState("");
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState("");
+  const [covers, setCovers] = useState<Record<string, string> | null>(null); // mã giày → ảnh đầu tiên; null = chưa tải xong
 
   const load = useCallback(async () => {
     setBusy(true);
     const { data, error } = await sb().from("orders").select("*").order("created_at", { ascending: false }).limit(500);
     if (error) setMsg(`Lỗi tải đơn: ${error.message}`); else setList(data as Order[]);
     setBusy(false);
+    const codes = [...new Set(((data ?? []) as Order[]).map((o) => o.product_code))];
+    if (!codes.length) return;
+    const { data: shoes } = await sb().from("products").select("code,images").in("code", codes);
+    if (shoes) setCovers(Object.fromEntries((shoes as { code: string; images: string[] }[]).filter((p) => p.images[0]).map((p) => [p.code, p.images[0]])));
   }, []);
   // eslint-disable-next-line react-hooks/set-state-in-effect -- tải dữ liệu từ máy chủ (bất đồng bộ)
   useEffect(() => { load(); const id = setInterval(load, 60_000); return () => clearInterval(id); }, [load]);
@@ -127,13 +132,21 @@ export function Orders({ role }: { role: Role }) {
               {isOverdue(o) && <span className="adm-tag adm-tag--red">Quá hạn lấy {d(o.pickup_date!)}</span>}
               <time>{dt(o.created_at)}</time>
             </header>
-            <dl>
-              <dt>Khách</dt><dd>{o.customer_name} · <a href={`tel:${o.phone}`}>{o.phone}</a> · <a href={`https://zalo.me/${o.phone}`} target="_blank" rel="noopener">Zalo</a></dd>
-              <dt>Giày</dt><dd><a href={`/vi/giay/${o.product_code}`} target="_blank">{o.product_code}</a> · {o.product_name} · EU {o.size_eu} · {vnd(o.price)}</dd>
-              <dt>Nhận</dt><dd>{DELIVERY[o.delivery]}{o.delivery === "pickup" && o.pickup_date ? ` · hẹn ${d(o.pickup_date)}` : ""}{o.delivery !== "pickup" ? <><br />{addr(o)}</> : null}</dd>
-              <dt>Tiền</dt><dd>{o.pay_type === "deposit" ? "Cọc" : "Trả đủ"} <b>{vnd(o.amount)}</b> · ND <code>{o.transfer_content}</code>{o.price + o.shipping_fee > o.amount ? ` · còn thu ${vnd(o.price + o.shipping_fee - o.amount)}` : ""}</dd>
-              {o.note && <><dt>Ghi chú</dt><dd>{o.note}</dd></>}
-            </dl>
+            <div className="adm-order__info">
+              <dl>
+                <dt>Khách</dt><dd>{o.customer_name} · <a href={`tel:${o.phone}`}>{o.phone}</a> · <a href={`https://zalo.me/${o.phone}`} target="_blank" rel="noopener">Zalo</a></dd>
+                <dt>Giày</dt><dd><a href={`/vi/giay/${o.product_code}`} target="_blank">{o.product_code}</a> · {o.product_name} · EU {o.size_eu} · {vnd(o.price)}</dd>
+                <dt>Nhận</dt><dd>{DELIVERY[o.delivery]}{o.delivery === "pickup" && o.pickup_date ? ` · hẹn ${d(o.pickup_date)}` : ""}{o.delivery !== "pickup" ? <><br />{addr(o)}</> : null}</dd>
+                <dt>Tiền</dt><dd>{o.pay_type === "deposit" ? "Cọc" : "Trả đủ"} <b>{vnd(o.amount)}</b> · ND <code>{o.transfer_content}</code>{o.price + o.shipping_fee > o.amount ? ` · còn thu ${vnd(o.price + o.shipping_fee - o.amount)}` : ""}</dd>
+                {o.note && <><dt>Ghi chú</dt><dd>{o.note}</dd></>}
+              </dl>
+              {covers?.[o.product_code]
+                ? <a className="adm-order__pic" href={covers?.[o.product_code]} target="_blank" rel="noopener" title="Bấm để xem ảnh lớn">
+                    {/* eslint-disable-next-line @next/next/no-img-element */}
+                    <img src={covers?.[o.product_code]} alt={`Giày ${o.product_code}`} loading="lazy" />
+                  </a>
+                : <span className="adm-order__pic adm-order__pic--none">{covers ? "Chưa có ảnh" : ""}</span>}
+            </div>
             <div className="adm-order__act">
               <select value={o.status} onChange={(e) => setStatus(o, e.target.value as Status)} title={STATUS[o.status].hint}>
                 {(Object.keys(STATUS) as Status[]).map((s) => <option key={s} value={s}>{STATUS[s].label}</option>)}
