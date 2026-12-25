@@ -17,7 +17,7 @@ export async function POST(req: Request) {
 
   // giữ chỗ: chỉ bài đang chờ hoặc bị lỗi mới được đăng (tránh bấm 2 lần thành 2 bài)
   const { data: claimed, error: e1 } = await db.from("ig_posts").update({ status: "posting", error: null })
-    .eq("id", id).in("status", ["queued", "failed"]).select("id, product_code, account, caption, cover").maybeSingle();
+    .eq("id", id).in("status", ["queued", "failed"]).select("id, product_code, account, caption, cover, frame").maybeSingle();
   if (e1) return Response.json({ error: e1.message }, { status: 500 });
   if (!claimed) return Response.json({ error: "Bài này đã đăng hoặc đang được đăng" }, { status: 409 });
 
@@ -35,6 +35,10 @@ export async function POST(req: Request) {
   // ảnh có khung đứng đầu, rồi tới ảnh bìa không khung và các ảnh chi tiết
   const cover = claimed.cover as string | null;
   if (cover && !cover.startsWith(`${claimed.product_code}/`)) return fail("Ảnh có khung không đúng của đôi này, mở bài ra lưu lại khung");
+
+  // ảnh có khung phải được ghép từ đúng ảnh đầu hiện tại; ảnh vừa đổi thì không đăng khung cũ (có thể là đôi khác)
+  const frame = claimed.frame as { slot?: string | null; photo?: string } | null;
+  if (frame?.slot && (!cover || frame.photo !== images[0])) return fail("Ảnh đầu của đôi này vừa đổi, bấm Tải lại rồi đăng lại để web ghép khung theo ảnh mới");
 
   const origin = publicOrigin(req);
   const urls = [...(cover ? [cover] : []), ...(paths as string[])].slice(0, 10).map((p) => `${origin}/api/ig/img?p=${encodeURIComponent(p)}`);
