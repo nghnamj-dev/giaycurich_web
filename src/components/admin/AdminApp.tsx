@@ -5,7 +5,7 @@
  * - Chỉ tài khoản có trong bảng "staff" mới xem được đơn / sửa giày (cơ sở dữ liệu tự chặn, không phụ thuộc giao diện).
  * - Chủ shop (owner) thêm nhân viên; nhân viên (staff) xem đơn, đổi trạng thái, đăng giày.
  */
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import type { Session } from "@supabase/supabase-js";
 import { sb } from "@/lib/sb-browser";
@@ -20,12 +20,27 @@ import { InstallApp } from "./InstallApp";
 
 export type Role = "owner" | "staff";
 type Tab = "orders" | "products" | "send" | "instagram" | "staff" | "telegram" | "notify";
+type Item = { id: Tab; label: string; ownerOnly?: boolean };
+
+/** Mục dùng hằng ngày: luôn nằm ngoài. */
+const DAILY: Item[] = [
+  { id: "orders", label: "Đơn hàng" },
+  { id: "products", label: "Giày" },
+  { id: "send", label: "Gửi khách" },
+];
+/** Mục ít dùng: nằm trong nút "Thêm". */
+const MORE: Item[] = [
+  { id: "instagram", label: "Đăng Instagram" },
+  { id: "staff", label: "Nhân viên", ownerOnly: true },
+  { id: "telegram", label: "Telegram", ownerOnly: true },
+  { id: "notify", label: "Báo đơn", ownerOnly: true },
+];
 
 export function AdminApp() {
   const [session, setSession] = useState<Session | null>(null);
   const [ready, setReady] = useState(false);
   const [role, setRole] = useState<Role | null>(null);
-  const [tab, setTab] = useState<Tab>("orders");
+  const [picked, setTab] = useState<Tab | null>(null);
 
   useEffect(() => {
     sb().auth.getSession().then(({ data }) => { setSession(data.session); setReady(true); });
@@ -44,33 +59,31 @@ export function AdminApp() {
   if (!ready) return <div className="adm-center">Đang tải…</div>;
   if (!session) return <Login />;
 
+  // mới mở: nhân viên vào thẳng Gửi khách, chủ shop vào Đơn hàng
+  const tab: Tab = picked ?? (role === "staff" ? "send" : "orders");
+
   return (
     <div className="adm">
       <header className="adm-top">
         <Link href="/vi" className="adm-brand">giàycũrích <small>quản trị</small></Link>
-        {role && (
-          <nav className="adm-tabs">
-            <button className={tab === "orders" ? "is-on" : ""} onClick={() => setTab("orders")}>Đơn hàng</button>
-            <button className={tab === "products" ? "is-on" : ""} onClick={() => setTab("products")}>Giày</button>
-            <button className={tab === "send" ? "is-on" : ""} onClick={() => setTab("send")}>Gửi khách</button>
-            <button className={tab === "instagram" ? "is-on" : ""} onClick={() => setTab("instagram")}>Instagram</button>
-            {role === "owner" && <button className={tab === "staff" ? "is-on" : ""} onClick={() => setTab("staff")}>Nhân viên</button>}
-            {role === "owner" && <button className={tab === "telegram" ? "is-on" : ""} onClick={() => setTab("telegram")}>Telegram</button>}
-            {role === "owner" && <button className={tab === "notify" ? "is-on" : ""} onClick={() => setTab("notify")}>Báo đơn</button>}
-          </nav>
-        )}
-        <div className="adm-me">
-          <InstallApp />
-          <span>{session.user.email}{role === "owner" ? " · chủ shop" : role === "staff" ? " · nhân viên" : ""}</span>
-          <button className="adm-link" onClick={() => sb().auth.signOut()}>Đăng xuất</button>
-        </div>
+        <nav className="adm-tabs">
+          {role && DAILY.map((t) => (
+            <button key={t.id} className={tab === t.id ? "is-on" : ""} onClick={() => setTab(t.id)}>{t.label}</button>
+          ))}
+          <MoreMenu
+            items={role ? MORE.filter((t) => !t.ownerOnly || role === "owner") : []}
+            tab={tab}
+            onPick={setTab}
+            who={`${session.user.email}${role === "owner" ? " · chủ shop" : role === "staff" ? " · nhân viên" : ""}`}
+          />
+        </nav>
       </header>
       <main className="adm-main">
         {!role ? (
           <div className="adm-card">
             <h2>Tài khoản chưa có quyền</h2>
             <p>Bạn đã đăng nhập bằng <b>{session.user.email}</b> nhưng tài khoản này chưa được cấp quyền quản trị.</p>
-            <p>Nhờ chủ shop vào mục <b>Nhân viên</b> và thêm email này. Xong thì bấm nút dưới.</p>
+            <p>Nhờ chủ shop vào <b>Thêm → Nhân viên</b> và thêm email này. Xong thì bấm nút dưới.</p>
             <button className="adm-btn" onClick={loadRole}>Kiểm tra lại</button>
           </div>
         ) : tab === "orders" ? <Orders role={role} />
@@ -79,6 +92,39 @@ export function AdminApp() {
           : tab === "instagram" ? <Instagram role={role} />
           : tab === "staff" ? <Staff /> : tab === "notify" ? <Notify /> : <Telegram />}
       </main>
+    </div>
+  );
+}
+
+/** Nút "Thêm": các mục ít dùng, tài khoản đang đăng nhập, tải app, đăng xuất. */
+function MoreMenu({ items, tab, onPick, who }: { items: Item[]; tab: Tab; onPick: (t: Tab) => void; who: string }) {
+  const [open, setOpen] = useState(false);
+  const box = useRef<HTMLDivElement>(null);
+  const btn = useRef<HTMLButtonElement>(null);
+
+  useEffect(() => {
+    if (!open) return;
+    const outside = (e: PointerEvent) => { if (!box.current?.contains(e.target as Node)) setOpen(false); };
+    const esc = (e: KeyboardEvent) => { if (e.key === "Escape") { setOpen(false); btn.current?.focus(); } };
+    document.addEventListener("pointerdown", outside);
+    document.addEventListener("keydown", esc);
+    return () => { document.removeEventListener("pointerdown", outside); document.removeEventListener("keydown", esc); };
+  }, [open]);
+
+  return (
+    <div className="adm-more" ref={box}>
+      <button ref={btn} className={items.some((t) => t.id === tab) ? "is-on" : ""} aria-expanded={open} aria-controls="adm-more-list" onClick={() => setOpen(!open)}>Thêm ▾</button>
+      {/* chỉ ẩn chứ không gỡ ra: InstallApp phải luôn chạy để nghe lời mời cài app của trình duyệt */}
+      <div id="adm-more-list" className="adm-more__list" hidden={!open}>
+        {items.map((t) => (
+          <button key={t.id} className={tab === t.id ? "is-on" : ""} onClick={() => { onPick(t.id); setOpen(false); }}>{t.label}</button>
+        ))}
+        <div className="adm-more__me">
+          <span>{who}</span>
+          <InstallApp />
+          <button className="adm-link" onClick={() => sb().auth.signOut()}>Đăng xuất</button>
+        </div>
+      </div>
     </div>
   );
 }
