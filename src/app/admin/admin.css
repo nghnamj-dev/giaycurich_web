@@ -59,9 +59,18 @@
 .adm-order header { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
 .adm-order header b { font-size: 18px; }
 .adm-order time { margin-left: auto; color: var(--muted); font-size: 13px; }
+.adm-order__info { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 12px; align-items: start; }
+.adm-order__pic { display: block; width: 128px; height: 128px; border: 2px solid var(--ink); border-radius: 12px; overflow: hidden; background: var(--off); }
+.adm-order__pic img { display: block; width: 100%; height: 100%; object-fit: cover; }
+.adm-order__pic--none { display: grid; place-items: center; padding: 8px; text-align: center; font-size: 13px; color: var(--muted); border: 1.5px dashed var(--line); }
 .adm-order dl { display: grid; grid-template-columns: 70px 1fr; gap: 4px 10px; margin: 0; font-size: 15px; }
 .adm-order dt { color: var(--muted); font-weight: 600; }
-.adm-order dd { margin: 0; }
+.adm-order dd { margin: 0; overflow-wrap: anywhere; }
+@media (max-width: 599px) {
+  .adm-order__info { gap: 10px; }
+  .adm-order__pic { width: 92px; height: 92px; }
+  .adm-order dl { grid-template-columns: 50px minmax(0, 1fr); gap: 4px 8px; }
+}
 .adm-order__act { display: flex; flex-wrap: wrap; gap: 8px; }
 .adm-note-in { width: 100%; font-size: 14px !important; border-width: 1.5px !important; border-color: var(--line) !important; }
 .adm-tag { font-size: 12px; font-weight: 800; background: var(--sage-soft); border-radius: 999px; padding: 2px 9px; }
