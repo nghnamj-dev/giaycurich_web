@@ -53,7 +53,7 @@ export function orderText(o: Order) {
   return lines.join("\n");
 }
 
-export function Orders({ role }: { role: Role }) {
+export function Orders({ role, onStatus }: { role: Role; onStatus?: () => void }) {
   const [list, setList] = useState<Order[]>([]);
   const [filter, setFilter] = useState<(typeof FILTERS)[number]["k"]>("open");
   const [q, setQ] = useState("");
@@ -90,7 +90,7 @@ export function Orders({ role }: { role: Role }) {
     if (status === o.status) return;
     if (status === "cancelled" && !confirm(`Hủy đơn ${o.order_no}? Giày ${o.product_code} sẽ mở bán lại.`)) return;
     const { error } = await sb().from("orders").update({ status }).eq("id", o.id);
-    if (error) setMsg(`Không đổi được: ${error.message}`); else { setMsg(`${o.order_no} → ${STATUS[status].label}`); load(); }
+    if (error) setMsg(`Không đổi được: ${error.message}`); else { setMsg(`${o.order_no} → ${STATUS[status].label}`); load(); onStatus?.(); }
   }
   async function saveNote(o: Order, admin_note: string) {
     await sb().from("orders").update({ admin_note }).eq("id", o.id);

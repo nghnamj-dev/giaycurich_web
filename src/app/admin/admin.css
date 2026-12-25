@@ -249,3 +249,8 @@
 .adm-fix__grid figcaption { display: grid; grid-template-columns: 1fr 1.4fr 1.2fr 1fr; }
 .adm-fix__grid figcaption > * { display: grid; place-items: center; min-height: 40px; padding: 0; border: 0; background: none; font: inherit; font-size: 13px; font-weight: 700; color: var(--ink); cursor: pointer; }
 .adm-fix__grid figcaption > :disabled { opacity: .3; cursor: default; }
+
+/* ô "Chờ set SOLD" */
+.adm-sold h2 { margin: 0 0 10px; font-size: 18px; }
+.adm-sold small { display: block; }
+.adm-sold img { align-self: start; }

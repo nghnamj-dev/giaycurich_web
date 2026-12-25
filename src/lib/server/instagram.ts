@@ -48,13 +48,13 @@ async function igId(acc: IgAccount): Promise<string> {
 
 type GraphErr = { error?: { message?: string; error_user_msg?: string; code?: number } };
 
-async function graph<T>(acc: IgAccount, method: "GET" | "POST", path: string, params: Record<string, string> = {}): Promise<T> {
+async function graph<T>(acc: IgAccount, method: "GET" | "POST" | "DELETE", path: string, params: Record<string, string> = {}): Promise<T> {
   const c = igConfig(acc);
   if (!c.ok) throw new Error(`Chưa cài khóa Instagram: ${igMissing(acc).join(", ")}`);
   const url = new URL(`https://${c.host}/${VERSION()}/${path}`);
   const body = new URLSearchParams({ ...params, access_token: c.token });
-  const res = method === "GET"
-    ? await fetch(`${url}?${body}`, { cache: "no-store" })
+  const res = method !== "POST"
+    ? await fetch(`${url}?${body}`, { method, cache: "no-store" })
     : await fetch(url, { method: "POST", body, cache: "no-store" });
   const json = (await res.json().catch(() => ({}))) as T & GraphErr;
   if (!res.ok || json.error) {
@@ -96,6 +96,12 @@ export async function publishPost(acc: IgAccount, imageUrls: string[], caption: 
   const info = await graph<{ permalink?: string }>(acc, "GET", id, { fields: "permalink" }).catch(() => ({ permalink: undefined }));
   return { mediaId: id, permalink: info.permalink ?? null };
 }
+
+/** Bình luận dưới 1 bài đã đăng, trả về id bình luận. Token cần quyền instagram_business_manage_comments. */
+export async function addComment(acc: IgAccount, mediaId: string, message: string) {
+  return (await graph<{ id: string }>(acc, "POST", `${mediaId}/comments`, { message })).id;
+}
+export const deleteComment = (acc: IgAccount, commentId: string) => graph<{ success?: boolean }>(acc, "DELETE", commentId);
 
 /** Tên trang + số bài đã đăng qua API trong 24 giờ qua. */
 export async function accountInfo(acc: IgAccount) {
