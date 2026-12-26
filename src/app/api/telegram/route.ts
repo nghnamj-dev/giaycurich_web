@@ -10,7 +10,7 @@
  */
 import { after } from "next/server";
 import { botDb, botSecret } from "@/lib/server/sb-admin";
-import { botToken, reply, webhookSecret } from "@/lib/server/telegram";
+import { botToken, igReady, reply, webhookSecret } from "@/lib/server/telegram";
 import { uploadPair } from "@/lib/server/pair";
 import { kickBatch } from "@/lib/server/batch";
 
@@ -107,10 +107,11 @@ async function attach(chatId: number, fromId: number | null, code: string, reply
     return reply(chatId, `⚠️ ${code}: up ảnh không được, gửi lại giúp mình nhé.`, replyTo);
   }
   if (!r.ok) return reply(chatId, `⚠️ ${code}: lưu ảnh lỗi (${r.error}).`, replyTo);
+  const ig = !prod.images?.length && (r.shown || prod.status === "available") ? igReady(site()) : "";
   const cut = r.cut ? "\n✂️ Đã tự tách nền ảnh bìa." : "\n✂️ Chưa tách nền được ảnh bìa, web sẽ tự thử lại khi mở trang quản trị.";
   await reply(chatId,
     `✅ ${code}: đã up ${r.urls.length} ảnh${r.failed.length ? ` (lỗi ảnh số ${r.failed.join(", ")})` : ""}.` +
-    `${r.shown ? " Đôi này đã hiện lên web." : r.hidden ? " Đôi này đang ẩn, bật lại trong trang quản trị." : ""}\n${site()}/vi/giay/${encodeURIComponent(code)}${cut}`,
+    `${r.shown ? " Đôi này đã hiện lên web." : r.hidden ? " Đôi này đang ẩn, bật lại trong trang quản trị." : ""}\n${site()}/vi/giay/${encodeURIComponent(code)}${cut}${ig}`,
     replyTo);
 }
 

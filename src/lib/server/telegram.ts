@@ -22,5 +22,8 @@ export async function downloadFile(fileId: string): Promise<Buffer> {
   return Buffer.from(await res.arrayBuffer());
 }
 
+/** Đôi vừa có ảnh lần đầu là có sẵn bài trong /admin → Đăng Instagram → Chờ duyệt. */
+export const igReady = (site: string) => `\n📸 Bài Instagram có khung đã sẵn, chờ chủ shop duyệt: ${site}/admin?muc=instagram`;
+
 export const reply = (chatId: number, text: string, replyTo?: number) =>
   tg("sendMessage", { chat_id: chatId, text, ...(replyTo ? { reply_parameters: { message_id: replyTo, allow_sending_without_reply: true } } : {}) }).catch(() => null);
