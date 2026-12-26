@@ -251,6 +251,10 @@
 .adm-fix__grid figcaption > :disabled { opacity: .3; cursor: default; }
 
 /* ô "Chờ set SOLD" */
-.adm-sold h2 { margin: 0 0 10px; font-size: 18px; }
-.adm-sold small { display: block; }
-.adm-sold img { align-self: start; }
+.adm-sold h2 { margin: 0; font-size: 18px; }
+.adm-sold__list { display: grid; grid-template-columns: repeat(auto-fill, minmax(100px, 1fr)); gap: 12px; margin-top: 10px; }
+.adm-sold__list a { display: grid; gap: 2px; align-content: start; min-width: 0; color: inherit; text-decoration: none; }
+.adm-sold__list img, .adm-sold__none { width: 100%; aspect-ratio: 1; object-fit: cover; border: 2px solid var(--ink); border-radius: 12px; background: var(--sage-soft); }
+.adm-sold__none { display: grid; place-items: center; font-size: 12px; color: var(--muted); }
+.adm-sold__list b { text-decoration: underline; }
+.adm-sold__list small { color: var(--muted); font-size: 12px; overflow-wrap: anywhere; }
