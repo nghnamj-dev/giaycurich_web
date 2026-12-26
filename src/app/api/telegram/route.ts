@@ -6,6 +6,8 @@
  * GỬI HÀNG LOẠT: nhắn "bắt đầu" → gửi ảnh của nhiều đôi liền nhau, mỗi đôi đúng 6 ảnh, theo thứ tự dòng
  * trong file KiotViet nhập gần nhất → nhắn "xong". Bot chia mỗi 6 ảnh = 1 đôi, up hết lên web và tách nền ảnh đầu
  * (việc up chạy ở /api/telegram/batch). Nhắn "huỷ" để bỏ đợt đang gửi.
+ * CẬP NHẬT KHO: nhắn "bán HH2475" / "mở lại HH2475" (nhiều mã cách nhau dấu cách), hoặc thả file .xlsx KiotViet vào nhóm
+ * (xem lib/server/stock.ts).
  * Chỉ nhóm đã được chủ shop duyệt trong /admin → Telegram mới dùng được.
  */
 import { after } from "next/server";
@@ -13,6 +15,7 @@ import { botDb, botSecret } from "@/lib/server/sb-admin";
 import { botToken, reply, webhookSecret } from "@/lib/server/telegram";
 import { uploadPair } from "@/lib/server/pair";
 import { kickBatch } from "@/lib/server/batch";
+import { importFile, isSheet, setStock, stockCommand } from "@/lib/server/stock";
 
 export const runtime = "nodejs";
 export const maxDuration = 60;
@@ -21,7 +24,7 @@ type Msg = {
   message_id: number; chat: { id: number; title?: string; type: string; first_name?: string; username?: string };
   from?: { id: number; is_bot?: boolean }; text?: string; caption?: string;
   photo?: { file_id: string; width: number; height: number }[];
-  document?: { file_id: string; mime_type?: string };
+  document?: { file_id: string; mime_type?: string; file_name?: string; file_size?: number };
 };
 
 const CODE = /^[A-Z0-9][A-Z0-9._-]{1,39}$/;
@@ -61,6 +64,18 @@ export async function POST(req: Request) {
 
   if (!chat.approved) {
     if (m.text) after(() => reply(chatId, `Nhóm "${title}" chưa được phép up ảnh lên web.\nChủ shop vào trang quản trị → mục Telegram → bấm "Cho phép" cho nhóm này.`, m.message_id));
+    return Response.json({ ok: true });
+  }
+
+  // 0) Cập nhật kho: lệnh "bán"/"mở lại" (kể cả ghi ở chú thích ảnh, vd. ảnh hóa đơn → ảnh đó không phải ảnh giày) và file KiotViet
+  const stock = stockCommand(m.text ?? m.caption);
+  if (stock) {
+    after(() => setStock(chatId, stock, m.message_id));
+    return Response.json({ ok: true });
+  }
+  if (m.document && isSheet(m.document)) {
+    const doc = m.document;
+    after(() => importFile(chatId, doc, m.message_id));
     return Response.json({ ok: true });
   }
 
