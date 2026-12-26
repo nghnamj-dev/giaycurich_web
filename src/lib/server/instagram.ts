@@ -97,6 +97,30 @@ export async function publishPost(acc: IgAccount, imageUrls: string[], caption: 
   return { mediaId: id, permalink: info.permalink ?? null };
 }
 
+/**
+ * Đọc caption hiện tại của các bài đã đăng (lấy theo danh sách bài mới nhất của trang, 100 bài mỗi lần gọi).
+ * gone = bài không còn trên trang: danh sách đã đi qua ngày đăng của bài mà không thấy bài.
+ */
+export async function readCaptions(acc: IgAccount, want: { mediaId: string; postedAt: string }[]) {
+  const captions = new Map<string, string>();
+  const me = await igId(acc);
+  const missing = () => want.filter((w) => !captions.has(w.mediaId));
+  let after = "", oldest = Infinity;
+  for (let page = 0; page < 20 && missing().length; page++) {
+    const r = await graph<{ data?: { id: string; caption?: string; timestamp?: string }[]; paging?: { cursors?: { after?: string }; next?: string } }>(
+      acc, "GET", `${me}/media`, { fields: "id,caption,timestamp", limit: "100", ...(after ? { after } : {}) });
+    const list = r.data ?? [];
+    if (!list.length) break;
+    for (const m of list) captions.set(m.id, m.caption ?? "");
+    oldest = Math.min(oldest, Date.parse(list[list.length - 1].timestamp ?? "") || oldest);
+    after = r.paging?.next ? r.paging.cursors?.after ?? "" : "";
+    if (!after || missing().every((w) => oldest < Date.parse(w.postedAt) - DAY)) break;
+  }
+  const gone = missing().filter((w) => oldest < Date.parse(w.postedAt) - DAY).map((w) => w.mediaId);
+  return { captions, gone };
+}
+const DAY = 86_400_000;
+
 /** Tên trang + số bài đã đăng qua API trong 24 giờ qua. */
 export async function accountInfo(acc: IgAccount) {
   const me = await igId(acc);

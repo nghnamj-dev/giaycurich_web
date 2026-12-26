@@ -10,6 +10,7 @@ import Link from "next/link";
 import type { Session } from "@supabase/supabase-js";
 import { sb } from "@/lib/sb-browser";
 import { Orders } from "./Orders";
+import { SoldReview } from "./SoldReview";
 import { Products } from "./Products";
 import { Staff } from "./Staff";
 import { Telegram } from "./Telegram";
@@ -41,6 +42,7 @@ export function AdminApp() {
   const [ready, setReady] = useState(false);
   const [role, setRole] = useState<Role | null>(null);
   const [picked, setTab] = useState<Tab | null>(null);
+  const [soldTick, setSoldTick] = useState(0); // đổi trạng thái đơn → ô "Chờ set SOLD" tải lại
 
   useEffect(() => {
     sb().auth.getSession().then(({ data }) => { setSession(data.session); setReady(true); });
@@ -86,7 +88,7 @@ export function AdminApp() {
             <p>Nhờ chủ shop vào <b>Thêm → Nhân viên</b> và thêm email này. Xong thì bấm nút dưới.</p>
             <button className="adm-btn" onClick={loadRole}>Kiểm tra lại</button>
           </div>
-        ) : tab === "orders" ? <Orders role={role} />
+        ) : tab === "orders" ? <>{role === "owner" && <SoldReview tick={soldTick} />}<Orders role={role} onStatus={() => setSoldTick((n) => n + 1)} /></>
           : tab === "products" ? <Products role={role} />
           : tab === "send" ? <SendPhotos />
           : tab === "instagram" ? <Instagram role={role} />

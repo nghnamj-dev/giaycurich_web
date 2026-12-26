@@ -100,8 +100,17 @@ export function Instagram({ role }: { role: Role }) {
       const f = (s.data.frames ?? {}) as Record<string, unknown>;
       setCustom({ nam: readFrame(f.nam) ?? undefined, nu: readFrame(f.nu) ?? undefined });
     }
+    // đôi đã bán → rút bài chưa đăng khỏi hàng chờ
+    const sold = new Set(((p.data as Prod[]) ?? []).filter((x) => x.status === "sold").map((x) => x.code));
+    const drop = ((h.data as Post[]) ?? []).filter((x) => (x.status === "queued" || x.status === "failed") && sold.has(x.product_code)).map((x) => x.id);
+    let gone: { id: number; cover: string | null }[] = [];
+    if (drop.length) {
+      const { data } = await sb().from("ig_posts").delete().in("id", drop).in("status", ["queued", "failed"]).select("id, cover");
+      gone = data ?? [];
+      await removeFramed(gone.map((x) => x.cover));
+    }
     setAll((p.data as Prod[]) ?? []);
-    setPosts((h.data as Post[]) ?? []);
+    setPosts(((h.data as Post[]) ?? []).filter((x) => !gone.some((g) => g.id === x.id)));
     setLoadedAt(Date.now());
   }, []);
 

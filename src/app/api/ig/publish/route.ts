@@ -26,7 +26,8 @@ export async function POST(req: Request) {
     return Response.json({ error: msg }, { status: 502 });
   };
 
-  const { data: prod } = await db.from("products").select("images").eq("code", claimed.product_code).maybeSingle();
+  const { data: prod } = await db.from("products").select("images, status").eq("code", claimed.product_code).maybeSingle();
+  if (prod?.status === "sold") return fail("Đôi này đã bán, không đăng nữa");
   const images = (prod?.images as string[] | undefined) ?? [];
   const paths = images.map(storagePath);
   if (!images.length) return fail("Đôi này chưa có ảnh");
