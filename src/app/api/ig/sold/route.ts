@@ -1,6 +1,6 @@
 /**
  * Ô "Chờ set SOLD" (/admin → Đơn hàng): GET trả về các bài Instagram (đăng từ web) của đôi đã bán mà caption chưa ghi SOLD.
- * Chủ shop tự sửa caption trên Instagram (Instagram không cho phần mềm sửa). Mỗi lần gọi, web đọc lại caption:
+ * Chủ shop tự sửa caption, hoặc bấm đồng ý trong app GCR ở máy tiệm (API Instagram không cho web sửa). Mỗi lần gọi, web đọc lại caption:
  * dòng đầu có chữ SOLD, hoặc bài đã bị xóa, thì ghi sold_caption_at và bài đó không hiện nữa.
  */
 import { requireOwner } from "@/lib/server/sb-admin";

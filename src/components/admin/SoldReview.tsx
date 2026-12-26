@@ -1,6 +1,7 @@
 "use client";
 /**
- * Ô "Chờ set SOLD": hình giày + link bài Instagram của các đôi đã bán. Bấm vào mở bài, tự thêm SOLD lên đầu caption.
+ * Ô "Chờ set SOLD": hình giày + link bài Instagram của các đôi đã bán. Bấm vào mở bài, tự thêm SOLD lên đầu caption,
+ * hoặc bấm đồng ý trong app GCR ở máy tiệm (app đọc cùng danh sách qua hàm Supabase ig_cho_set_sold).
  * Web tự đọc lại caption (lúc mở trang, lúc quay lại trang, và mỗi phút), thấy SOLD thì link tự mất.
  */
 import { useCallback, useEffect, useState } from "react";
@@ -33,7 +34,7 @@ export function SoldReview({ tick }: { tick: number }) {
   return (
     <section className="adm-card adm-sold">
       <h2>Chờ set SOLD trên Instagram ({posts.length})</h2>
-      <p className="adm-note">Bấm vào hình để mở bài, thêm chữ SOLD lên đầu caption. Sửa xong link tự mất.</p>
+      <p className="adm-note">App GCR trên máy tiệm sẽ hỏi “Set sold bài này?”, bấm đồng ý là xong. Hoặc bấm vào hình để mở bài, tự thêm chữ SOLD lên đầu caption. Sửa xong link tự mất.</p>
       {warn && <p className="adm-msg adm-msg--err">{warn}</p>}
       <div className="adm-sold__list">
         {posts.map((p) => (
