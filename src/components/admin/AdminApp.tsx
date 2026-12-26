@@ -37,6 +37,9 @@ const MORE: Item[] = [
   { id: "notify", label: "Báo đơn", ownerOnly: true },
 ];
 
+/** Mục mở được bằng link (mục nào nhân viên cũng xem được). */
+const LINKABLE: Tab[] = ["orders", "products", "send", "instagram"];
+
 export function AdminApp() {
   const [session, setSession] = useState<Session | null>(null);
   const [ready, setReady] = useState(false);
@@ -45,7 +48,12 @@ export function AdminApp() {
   const [soldTick, setSoldTick] = useState(0); // đổi trạng thái đơn → ô "Chờ set SOLD" tải lại
 
   useEffect(() => {
-    sb().auth.getSession().then(({ data }) => { setSession(data.session); setReady(true); });
+    sb().auth.getSession().then(({ data }) => {
+      // link từ tin nhắn của bot: /admin?muc=instagram mở thẳng mục đó
+      const want = LINKABLE.find((t) => t === new URLSearchParams(location.search).get("muc"));
+      if (want) setTab(want);
+      setSession(data.session); setReady(true);
+    });
     const { data } = sb().auth.onAuthStateChange((_e, s) => setSession(s));
     return () => data.subscription.unsubscribe();
   }, []);
