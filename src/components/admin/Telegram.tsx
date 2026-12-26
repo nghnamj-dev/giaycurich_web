@@ -1,5 +1,5 @@
 "use client";
-/** Chủ shop: kết nối bot Telegram với web và cho phép nhóm nào được up ảnh. */
+/** Chủ shop: kết nối bot Telegram với web và cho phép nhóm nào được up ảnh và cập nhật kho. */
 import { useCallback, useEffect, useState } from "react";
 import { sb } from "@/lib/sb-browser";
 
@@ -50,12 +50,12 @@ export function Telegram() {
 
       <div className="adm-card">
         <b>2. Cho phép nhóm</b>
-        <p className="adm-note">Thêm bot vào nhóm Telegram của shop và nhắn 1 tin bất kỳ trong nhóm. Nhóm sẽ hiện ở đây, bấm <b>Cho phép</b>. Nhóm lạ (người ngoài tự thêm bot vào) sẽ không up được ảnh.</p>
+        <p className="adm-note">Thêm bot vào nhóm Telegram của shop và nhắn 1 tin bất kỳ trong nhóm. Nhóm sẽ hiện ở đây, bấm <b>Cho phép</b>. Nhóm lạ (người ngoài tự thêm bot vào) sẽ không dùng được bot.</p>
         {chats.length === 0 ? <p className="adm-empty">Chưa có nhóm nào nhắn cho bot.</p> : (
           <table className="adm-table"><tbody>
             {chats.map((c) => (
               <tr key={c.chat_id}>
-                <td>{c.title}<br /><small className="adm-note">{c.approved ? "✅ được up ảnh" : "⛔ chưa cho phép"}</small></td>
+                <td>{c.title}<br /><small className="adm-note">{c.approved ? "✅ được dùng bot" : "⛔ chưa cho phép"}</small></td>
                 <td>{c.approved
                   ? <button className="adm-btn adm-btn--ghost" onClick={() => approve(c, false)}>Chặn</button>
                   : <button className="adm-btn" onClick={() => approve(c, true)}>Cho phép</button>}</td>
@@ -73,6 +73,16 @@ export function Telegram() {
           <li>Nhắn <b>mã hàng KiotViet</b> ngay sau đó, vd. <code>HH000026</code> (hoặc ghi mã ở chú thích ảnh).</li>
           <li>Bot trả lời ✅ kèm link khi ảnh đã lên web. Gửi lại ảnh + mã = thay ảnh cũ.</li>
           <li>Đôi đó phải có sẵn trên web (nhập file KiotViet trước).</li>
+        </ol>
+      </div>
+
+      <div className="adm-card">
+        <b>4. Cập nhật kho ngay trong nhóm</b>
+        <ol className="adm-note">
+          <li>Vừa bán tại tiệm, Zalo hoặc Instagram: nhắn <code>bán HH2475</code>. Nhiều đôi thì ghi liền: <code>bán HH2475 HH2480</code>.</li>
+          <li>Khách trả hàng hoặc nhắn nhầm: nhắn <code>mở lại HH2475</code>.</li>
+          <li>Có giày mới, đổi giá, đối chiếu cuối ngày: thả file .xlsx của KiotViet vào nhóm.</li>
+          <li>Đôi đang có đơn của khách web thì bot không tự đổi, mà báo mã đơn để xử lý ở mục Đơn hàng.</li>
         </ol>
       </div>
     </section>

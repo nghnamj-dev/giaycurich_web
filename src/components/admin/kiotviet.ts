@@ -8,7 +8,8 @@ import { sizeChart } from "@/data/size-chart";
 export type KvItem = {
   row: number; code: string; name: string; brand: string; sizeEU: number; lengthCm: number; price: number; stock: number;
 };
-export type KvParse = { items: KvItem[]; skipped: { row: number; reason: string }[] };
+/** skipped có kèm code + stock khi dòng đó vẫn đọc được mã và tồn kho (chỉ sai tên/size/giá). */
+export type KvParse = { items: KvItem[]; skipped: { row: number; reason: string; code?: string; stock?: number }[]; hasStock?: boolean };
 
 type Cell = string | number | boolean | Date | null | undefined;
 
@@ -51,20 +52,21 @@ export function parseKiotViet(rows: Cell[][]): KvParse {
     if (!code && !rawName) return; // dòng trống
     if (!/^[A-Z0-9][A-Z0-9._-]{0,39}$/.test(code)) return skipped.push({ row, reason: `Mã hàng "${code || "(trống)"}" trống hoặc có ký tự lạ` });
     if (seen.has(code)) return skipped.push({ row, reason: `${code} bị trùng trong file` });
-    const { base, size } = splitSize(rawName);
-    if (size == null) return skipped.push({ row, reason: `${code}: tên "${rawName}" không có size ở cuối` });
-    const cm = cmFromEu(size);
-    if (cm == null) return skipped.push({ row, reason: `${code}: size ${size} không có trong bảng size (vd. không có 36.5, 38.5, 41, 43). Muốn thêm size mới thì nhắn để cập nhật bảng size` });
-    const price = num(r[cPrice]);
-    if (!(price > 0)) return skipped.push({ row, reason: `${code}: giá bán trống hoặc sai` });
     const sc = cStock >= 0 ? r[cStock] : null;
     const stockRaw = sc == null || String(sc).trim() === "" ? 1 : num(sc); // để trống = 1 đôi
+    const stock = Number.isFinite(stockRaw) && stockRaw > 0 ? 1 : 0;
+    const { base, size } = splitSize(rawName);
+    if (size == null) return skipped.push({ row, code, stock, reason: `${code}: tên "${rawName}" không có size ở cuối` });
+    const cm = cmFromEu(size);
+    if (cm == null) return skipped.push({ row, code, stock, reason: `${code}: size ${size} không có trong bảng size (vd. không có 36.5, 38.5, 41, 43). Muốn thêm size mới thì nhắn để cập nhật bảng size` });
+    const price = num(r[cPrice]);
+    if (!(price > 0)) return skipped.push({ row, code, stock, reason: `${code}: giá bán trống hoặc sai` });
     const brandCell = cBrand >= 0 ? String(r[cBrand] ?? "").trim() : "";
     // File chỉ ghi tên phối màu → tự thêm "Onitsuka Tiger" phía trước (trừ khi tên/cột thương hiệu đã ghi hãng khác)
     const known = guessBrand(base) || (brandCell && norm(brandCell) !== norm(DEFAULT_BRAND) ? brandCell : "");
     const name = known ? base : `${DEFAULT_BRAND} ${base}`;
     seen.add(code);
-    items.push({ row, code, name, brand: known || DEFAULT_BRAND, sizeEU: size, lengthCm: cm, price: Math.round(price), stock: Number.isFinite(stockRaw) && stockRaw > 0 ? 1 : 0 });
+    items.push({ row, code, name, brand: known || DEFAULT_BRAND, sizeEU: size, lengthCm: cm, price: Math.round(price), stock });
   });
-  return { items, skipped };
+  return { items, skipped, hasStock: cStock >= 0 };
 }

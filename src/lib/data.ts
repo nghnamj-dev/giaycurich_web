@@ -10,9 +10,10 @@ import { site } from "@/config/site";
 import { daysAgo } from "@/lib/format";
 import type { Product } from "@/lib/types";
 
-/** Đôi Sold out quá 14 ngày thì ẩn khỏi web. */
+/** Đôi Sold out quá 14 ngày, hoặc chưa có ảnh, thì ẩn khỏi web. */
 export function isVisible(p: Product, now = Date.now()) {
   if (p.status !== "sold") return true;
+  if (!p.images.length) return false; // bán trước khi kịp chụp ảnh thì khỏi hiện
   return !p.soldAt || daysAgo(p.soldAt, now) <= site.soldHideAfterDays;
 }
 
