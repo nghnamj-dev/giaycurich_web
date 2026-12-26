@@ -50,7 +50,7 @@ Deno.serve(async (req) => {
       return J({ approved: !!c?.approved, isNew: !c });
     }
     case "photo": {
-      const { error } = await sb.from("tg_photos").upsert({ chat_id: b.chat_id, from_id: b.from_id, message_id: b.message_id, file_id: b.file_id }, { onConflict: "chat_id,message_id,file_id", ignoreDuplicates: true });
+      const { error } = await sb.from("tg_photos").upsert({ chat_id: b.chat_id, from_id: b.from_id, message_id: b.message_id, file_id: b.file_id, media_group_id: b.media_group_id ?? null }, { onConflict: "chat_id,message_id,file_id", ignoreDuplicates: true });
       return J({ ok: !error, error: error?.message });
     }
     case "product": {
@@ -62,6 +62,14 @@ Deno.serve(async (req) => {
       let q = sb.from("tg_photos").update({ used_for: b.code }).eq("chat_id", b.chat_id).is("used_for", null).gte("created_at", since);
       q = b.from_id == null ? q.is("from_id", null) : q.eq("from_id", b.from_id);
       const { data, error } = await q.select("id, message_id, file_id");
+      return J({ photos: data ?? [], error: error?.message });
+    }
+    case "mark": { // nhân viên nhắn mã → ghi mốc chia ảnh
+      const { error } = await sb.rpc("tg_mark_code", { p_chat: b.chat_id, p_from: b.from_id, p_msg: b.message_id, p_code: b.code, p_group: b.media_group_id ?? null });
+      return J({ ok: !error, error: error?.message });
+    }
+    case "claim_range": { // ảnh nằm giữa mã trước và mã này (dry = chỉ đếm)
+      const { data, error } = await sb.rpc("tg_claim_range", { p_chat: b.chat_id, p_from: b.from_id, p_msg: b.message_id, p_code: b.code, p_group: b.media_group_id ?? null, p_dry: !!b.dry });
       return J({ photos: data ?? [], error: error?.message });
     }
     case "release": {

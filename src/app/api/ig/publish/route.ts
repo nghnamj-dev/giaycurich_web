@@ -1,15 +1,16 @@
 /**
  * Đăng 1 bài trong hàng chờ (bảng ig_posts) lên Instagram.
- * Trang /admin gọi lần lượt từng bài: POST { id }. Chỉ nhân viên / chủ shop đã đăng nhập mới gọi được.
+ * Trang /admin gọi lần lượt từng bài: POST { id }. Chỉ chủ shop đăng được (nhân viên soạn bài, chủ shop duyệt).
  */
-import { requireStaff } from "@/lib/server/sb-admin";
+import { requireOwner } from "@/lib/server/sb-admin";
 import { publicOrigin, publishPost, storagePath, userDb, type IgAccount } from "@/lib/server/instagram";
 
 export const runtime = "nodejs";
 export const maxDuration = 120;
 
 export async function POST(req: Request) {
-  if (!(await requireStaff(req))) return Response.json({ error: "forbidden" }, { status: 403 });
+  const who = await requireOwner(req);
+  if (!who.ok) return Response.json({ error: who.status === 403 ? "Chỉ chủ shop mới duyệt đăng bài được" : "Phiên đăng nhập đã hết, đăng nhập lại" }, { status: who.status });
   const body = (await req.json().catch(() => null)) as { id?: number } | null;
   const id = Number(body?.id);
   if (!Number.isInteger(id) || id <= 0) return Response.json({ error: "bad_request" }, { status: 400 });
