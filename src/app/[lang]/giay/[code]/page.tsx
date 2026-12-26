@@ -39,7 +39,7 @@ export default async function ProductPage({ params }: PageProps<"/[lang]/giay/[c
   return (
     <>
       <div className="container pd">
-        <Link href={`/${lang}#kho-giay`} className="pd__back">{t.product.back}</Link>
+        <Link href={`/${lang}/kho-giay`} className="pd__back">{t.product.back}</Link>
         <div className="pd__grid">
           <Gallery images={p.images} alt={p.name} tapHint={t.product.tapZoom} dim={p.status === "sold"} />
           <div className="pd__info">

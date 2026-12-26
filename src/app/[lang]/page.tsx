@@ -1,12 +1,11 @@
 import Link from "next/link";
-import { Suspense } from "react";
 import { notFound } from "next/navigation";
 import { getDict, hasLocale } from "@/lib/i18n";
-import { getNewArrivals, getProducts } from "@/lib/data";
+import { getNewArrivals } from "@/lib/data";
 import { ProductCard } from "@/components/ProductCard";
-import { ShopBrowser } from "@/components/ShopBrowser";
 import { Title } from "@/components/Title";
-import { SizeFinder } from "@/components/SizeFinder";
+import { SizeGuide } from "@/components/SizeGuide";
+import { getPage } from "@/data/pages";
 
 export const dynamic = "force-dynamic"; // giai đoạn 2: dữ liệu từ Supabase, luôn mới
 
@@ -14,7 +13,8 @@ export default async function Home({ params }: PageProps<"/[lang]">) {
   const { lang } = await params;
   if (!hasLocale(lang)) notFound();
   const t = getDict(lang);
-  const [products, fresh] = await Promise.all([getProducts(), getNewArrivals()]);
+  const fresh = await getNewArrivals();
+  const size = getPage("chon-size");
 
   return (
     <>
@@ -50,7 +50,7 @@ export default async function Home({ params }: PageProps<"/[lang]">) {
           <div className="container">
             <div className="section__head">
               <div><p className="eyebrow">{t.newArrivals.eyebrow}</p><Title text={t.newArrivals.title} /></div>
-              <Link href={`/${lang}?sort=new#kho-giay`} className="link-arrow">{t.newArrivals.seeAll} →</Link>
+              <Link href={`/${lang}/kho-giay?sort=new`} className="link-arrow">{t.newArrivals.seeAll} →</Link>
             </div>
             <div className="rail">
               {fresh.map((p) => <ProductCard key={p.code} p={p} lang={lang} t={t} />)}
@@ -59,24 +59,11 @@ export default async function Home({ params }: PageProps<"/[lang]">) {
         </section>
       )}
 
-      <section className="finder" id="tim-size">
-        <div className="container finder__inner">
-          <div>
-            <Title text={t.finder.title} className="section__title--light" />
-            <p>{t.finder.lead}</p>
-          </div>
-          <SizeFinder cms={[...new Set(products.map((p) => p.lengthCm))]} t={t} />
-        </div>
-      </section>
-
-      <section className="section section--tight" id="kho-giay">
-        <div className="container">
-          <div className="section__head">
-            <div><p className="eyebrow">{t.shop.eyebrow}</p><Title text={t.shop.title} /></div>
-          </div>
-          <Suspense fallback={<div className="wall wall--loading" />}>
-            <ShopBrowser products={products} lang={lang} t={t} />
-          </Suspense>
+      <section className="section" id="chon-size">
+        <div className="container prose">
+          <Title text={size?.title[lang] ?? ""} />
+          {size?.intro[lang] && <p className="lead">{size.intro[lang]}</p>}
+          <SizeGuide lang={lang} />
         </div>
       </section>
 
