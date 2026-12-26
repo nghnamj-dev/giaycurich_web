@@ -1,4 +1,4 @@
--- App "Tổng hợp tin nhắn GCR" trên máy tiệm đọc danh sách "Chờ set SOLD". CHƯA chạy trên Supabase: chạy ngay trước khi đưa bản này lên web.
+-- App "Tổng hợp tin nhắn GCR" trên máy tiệm đọc danh sách "Chờ set SOLD". (Đã chạy trên Supabase ngày 26/12/2026.)
 -- Hàm công khai (anon) vì chỉ trả về thứ khách đã xem được: mã, size, ảnh của đôi đã bán và link bài Instagram công khai.
 -- Không trả về caption, đơn hàng hay thông tin khách. Chỉ đọc.
 create function public.ig_cho_set_sold()
