@@ -13,7 +13,7 @@ import type { Role } from "./AdminApp";
 import { IgEditor } from "./IgEditor";
 import { FixPhotos } from "./FixPhotos";
 import { IgFrames, mergeFrames } from "./IgFrames";
-import { frameName } from "./frameName";
+import { frameName } from "@/lib/frame-name";
 import { FrameThumb } from "./FrameThumb";
 import { DEFAULT_POS, readFrame, removeFramed, saveFramed, slotForSize, type FramePick, type Frames, type FrameText } from "./frames";
 
