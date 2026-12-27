@@ -31,7 +31,7 @@ begin
 end $$;
 
 -- App hỏi việc. p_ready = app đang đăng nhập được KiotViet; chưa đăng nhập thì chỉ ghi nhận app đang bật.
--- Việc dở quá 15 phút (app tắt giữa chừng) thì giao lại, tối đa 3 lần: app luôn tra mã trong KiotViet trước nên không nhập trùng.
+-- Việc dở quá 40 phút (app tắt giữa chừng) thì giao lại, tối đa 3 lần: app luôn tra mã trong KiotViet trước nên không nhập trùng.
 create or replace function public.kvq_next(p_ready boolean)
 returns jsonb language plpgsql security definer set search_path = '' as $$
 declare f public.kv_files%rowtype;
@@ -39,7 +39,7 @@ begin
   insert into public.kv_app(id, last_seen, ready) values (true, now(), p_ready) on conflict (id) do update set last_seen = now(), ready = excluded.ready;
   if not p_ready then return null; end if;
   select * into f from public.kv_files
-    where tries < 3 and (status = 'queued' or (status = 'working' and claimed_at < now() - interval '15 minutes'))
+    where tries < 3 and (status = 'queued' or (status = 'working' and claimed_at < now() - interval '40 minutes'))
     order by id limit 1 for update skip locked;
   if not found then return null; end if;
   update public.kv_files set status = 'working', claimed_at = now(), tries = tries + 1 where id = f.id;
