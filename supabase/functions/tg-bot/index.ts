@@ -33,6 +33,19 @@ Deno.serve(async (req) => {
     case "hold_put": { const { error } = await sb.rpc("tg_hold_put", { p_chat: b.chat_id, p_from: b.from_id, p_msg: b.message_id, p_code: b.code, p_file_ids: b.file_ids }); return J(error ? { error: error.message } : { ok: true }, error ? 500 : 200); }
     case "hold_release": { const { data, error } = await sb.rpc("tg_hold_release"); return J(error ? { error: error.message } : data, error ? 500 : 200); }
     case "hold_drop": { const { error } = await sb.from("tg_holds").delete().eq("code", b.code); return J({ ok: !error, error: error?.message }); }
+    // ---- File Excel → KiotViet: web cất file, app GCR trên máy tiệm lấy về nhập ----
+    case "kvq_put": { const { data, error } = await sb.rpc("kvq_put", { p_chat: b.chat_id, p_msg: b.message_id, p_name: b.file_name, p_content: b.content, p_codes: b.codes }); return J(error ? { error: error.message } : data, error ? 500 : 200); }
+    case "kvq_next":
+    case "kvq_file":
+    case "kvq_done": { // app phải kèm khoá riêng của máy tiệm (chỉ mã băm nằm trong private.app_secrets, tên gcr_app)
+      const key = String(b.app_key || "");
+      const { data: okApp } = await sb.rpc("check_app_secret", { p_name: "gcr_app", p_sha256: await sha256(key) });
+      if (key.length < 32 || okApp !== true) return J({ error: "forbidden" }, 403);
+      const { data, error } = b.action === "kvq_next" ? await sb.rpc("kvq_next", { p_ready: !!b.ready })
+        : b.action === "kvq_file" ? await sb.rpc("kvq_file", { p_id: b.id })
+        : await sb.rpc("kvq_done", { p_id: b.id, p_ok: !!b.ok, p_result: b.result ?? null });
+      return J(error ? { error: error.message } : { data }, error ? 500 : 200);
+    }
     case "bank_tx": { // 1 giao dịch SePay (đã kiểm chữ ký ở Vercel) → khớp mã đơn DHxxxx, đủ tiền thì đơn thành "đã trả"
       const { data, error } = await sb.rpc("apply_bank_tx", { p: b.tx });
       return J(error ? { error: error.message } : data, error ? 500 : 200);

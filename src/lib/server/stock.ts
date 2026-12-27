@@ -9,6 +9,7 @@ import { parseKiotViet } from "@/components/admin/kiotviet";
 import { vnd } from "@/lib/format";
 import { kickBatch, releaseHolds } from "./batch";
 import { botDb } from "./sb-admin";
+import { queueKiotViet } from "./kiotviet-queue";
 import { downloadFile, reply } from "./telegram";
 
 export type StockCommand = { sold: boolean; codes: string[]; unclear?: boolean };
@@ -82,7 +83,8 @@ export async function importFile(chatId: number, doc: Doc, msgId: number, origin
   if (!/\.xlsx$/i.test(doc.file_name ?? "")) return reply(chatId, "⚠️ Bot chỉ đọc được file .xlsx. Xuất lại từ KiotViet dạng Excel (.xlsx) rồi thả vào đây.", msgId);
   if ((doc.file_size ?? 0) > 20 * 1024 * 1024) return reply(chatId, "⚠️ File lớn hơn 20 MB, Telegram không cho bot tải. Nhập trong trang quản trị → Giày.", msgId);
   try {
-    const kv = parseKiotViet((await readSheet(await downloadFile(doc.file_id))) as never);
+    const buf = await downloadFile(doc.file_id);
+    const kv = parseKiotViet((await readSheet(buf)) as never);
     const whole = kv.skipped.find((s) => s.row === 0); // sai mẫu cả file
     if (whole) return reply(chatId, `⚠️ ${whole.reason} Chưa đổi gì trên web.`, msgId);
     const items = [
@@ -95,6 +97,7 @@ export async function importFile(chatId: number, doc: Doc, msgId: number, origin
     const holds = r.ok ? await releaseHolds() : { released: [], waiting: [] };
     const why = new Map(kv.skipped.filter((s) => s.code).map((s) => [s.code!, s.reason]));
     await reply(chatId, importReport(r, items.length, !!kv.hasStock, why, noCode, holds), msgId);
+    if (r.ok) await queueKiotViet(chatId, msgId, doc.file_name!, buf, kv.items.filter((i) => i.stock > 0).map((i) => i.code));
     if (holds.released.length) await kickBatch(origin);
   } catch (e) {
     console.error("[stock] file KiotViet lỗi", (e as Error).message);
