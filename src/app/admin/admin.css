@@ -272,3 +272,17 @@
 .adm-ig-cardhead .adm-ig-pick { flex: 1; min-width: 0; }
 .adm-ig-cardhead .adm-link { min-height: 40px; padding: 0 4px; }
 .adm-ig-del { color: var(--sold); }
+/* Bảng copy ảnh có khung (Đăng Instagram) */
+.adm-igc { width: min(860px, 100%); margin: 0; padding-bottom: 0; }
+.adm-igc__top { display: flex; justify-content: space-between; align-items: center; margin-bottom: 10px; }
+.adm-igc__top h3 { margin: 0; font-size: 20px; }
+.adm-igc__it { display: block; width: 100%; padding: 0; font: inherit; color: inherit; text-align: left; cursor: pointer; }
+.adm-igc__it img, .adm-igc__wait { display: grid; place-items: center; width: 100%; aspect-ratio: 3 / 4; object-fit: cover; background: var(--sage-soft); font-style: normal; }
+.adm-igc__it span { display: block; padding: 5px 7px; font-size: 12px; font-weight: 700; }
+.adm-igc__it em { color: var(--sold); font-style: normal; }
+.adm-igc__it b { position: absolute; top: 8px; right: 8px; width: 28px; height: 28px; border: 2px solid var(--ink); border-radius: 50%; background: #fff; display: grid; place-items: center; font: 700 14px system-ui; }
+.adm-igc__it.is-on b { background: var(--sage); }
+.adm-igc .adm-send__go { background: #fff; }
+.adm-igc .adm-send__go { bottom: -20px; padding-bottom: calc(18px + env(safe-area-inset-bottom)); border-radius: 0 0 10px 10px; }
+.adm-igc .adm-send__go small { display: block; margin: 10px 0 0; }
+@media (max-width: 759px) { .adm-ig-go .adm-btn { flex-basis: calc(50% - 6px); } }

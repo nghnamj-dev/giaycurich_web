@@ -15,10 +15,13 @@ import { FixPhotos } from "./FixPhotos";
 import { IgFrames, mergeFrames } from "./IgFrames";
 import { frameName } from "@/lib/frame-name";
 import { FrameThumb } from "./FrameThumb";
+import { CopyFramed, type CopyItem } from "./CopyFramed";
+import { storagePath } from "./copyPhotos";
 import { DEFAULT_POS, readFrame, removeFramed, saveFramed, slotForSize, type FramePick, type Frames, type FrameText } from "./frames";
 
 type Acc = "men" | "women";
-type Prod = { code: string; name: string; brand: string; gender: "nam" | "nu" | "unisex"; size_eu: number; length_cm: number; price: number; condition_pct: number; images: string[]; status: string; is_sample: boolean; ig_skipped_at: string | null };
+type Prod = { code: string; name: string; brand: string; gender: "nam" | "nu" | "unisex"; size_eu: number; length_cm: number; price: number; condition_pct: number; images: string[]; status: string; is_sample: boolean; ig_skipped_at: string | null; published_at: string };
+const PROD_COLS = "code, name, brand, gender, size_eu, length_cm, price, condition_pct, images, status, is_sample, ig_skipped_at, published_at";
 /** photo: ảnh giày đã dùng để ghép khung. Khác ảnh đầu hiện tại của đôi đó → ảnh có khung đã cũ, phải ghép lại. */
 type SavedPick = FramePick & { photo?: string };
 type Post = { id: number; product_code: string; account: Acc; price: number; caption: string; cover: string | null; frame: SavedPick | null; status: "queued" | "posting" | "posted" | "failed"; error: string | null; permalink: string | null; created_at: string; posted_at: string | null };
@@ -79,6 +82,7 @@ export function Instagram({ role }: { role: Role }) {
   const [log, setLog] = useState<string[]>([]);
   const [msg, setMsg] = useState("");
   const [fix, setFix] = useState("");
+  const [copying, setCopying] = useState<{ items: CopyItem[]; picked: string[] } | null>(null);
   const [editing, setEditing] = useState<{ kind: "draft"; code: string } | { kind: "post"; id: number } | null>(null);
   const stop = useRef(false);
   const busy = useRef(false);
@@ -93,7 +97,7 @@ export function Instagram({ role }: { role: Role }) {
   const load = useCallback(async () => {
     const [s, p, h] = await Promise.all([
       sb().from("ig_settings").select("caption_men, caption_women, frames").eq("id", 1).maybeSingle(),
-      sb().from("products").select("code, name, brand, gender, size_eu, length_cm, price, condition_pct, images, status, is_sample, ig_skipped_at")
+      sb().from("products").select(PROD_COLS)
         .eq("is_sample", false)
         .order("imported_at", { ascending: false, nullsFirst: false }).order("import_row", { ascending: true }).order("published_at", { ascending: false }),
       sb().from("ig_posts").select("*").order("created_at", { ascending: false }).limit(500),
@@ -123,10 +127,10 @@ export function Instagram({ role }: { role: Role }) {
 
   // quay lại trang (vd. vừa xem Telegram) → thấy ngay các đôi mới up
   useEffect(() => {
-    const back = () => { if (document.visibilityState === "visible" && !running && !editing && !making) load(); };
+    const back = () => { if (document.visibilityState === "visible" && !running && !editing && !making && !copying) load(); };
     document.addEventListener("visibilitychange", back);
     return () => document.removeEventListener("visibilitychange", back);
-  }, [load, running, editing, making]);
+  }, [load, running, editing, making, copying]);
 
   const postsBy = useMemo(() => {
     const m = new Map<string, Post[]>();
@@ -170,7 +174,7 @@ export function Instagram({ role }: { role: Role }) {
 
   /** Ảnh đầu của đôi này đã đổi sau khi lưu bài → ghép lại khung bằng ảnh mới trước khi đăng. */
   async function refreshCover(post: Post) {
-    const { data, error } = await sb().from("products").select("code, name, brand, gender, size_eu, length_cm, price, condition_pct, images, status, is_sample, ig_skipped_at").eq("code", post.product_code).maybeSingle();
+    const { data, error } = await sb().from("products").select(PROD_COLS).eq("code", post.product_code).maybeSingle();
     if (error) throw new Error(error.message);
     const p = data as Prod | null;
     if (!p || !stale(post, p.images)) return;
@@ -315,6 +319,19 @@ export function Instagram({ role }: { role: Role }) {
     setMsg(skip ? `Đã xóa ${what} khỏi Chờ duyệt, giày vẫn còn trên web. Xóa nhầm thì lấy lại ở mục Đã xóa.` : `Đã đưa ${what} về Chờ duyệt.`);
   }
 
+  /** Mở bảng copy ảnh có khung. codes: các đôi chọn sẵn; để trống thì bảng mở đợt up mới nhất. */
+  function openCopy(codes: string[] = []) {
+    const items = prods.map((p): CopyItem => {
+      const post = postsBy.get(p.code)?.[0]; // posts xếp mới nhất trước
+      const base = { code: p.code, size: Number(p.size_eu), price: post?.price ?? d(p).price, status: p.status, at: p.published_at };
+      const f = post?.frame ? postPick(post, p.images) : pickOf(p);
+      if (!f.slot) return { ...base, path: storagePath(p.images[0]) }; // chủ shop chọn không dùng khung cho đôi này
+      if (post?.cover && !stale(post, p.images)) return { ...base, path: post.cover };
+      return { ...base, make: { frame: frames[f.slot], photo: p.images[0], text: frameText(p, f.name, base.price), adj: { pos: f.pos, zoom: f.zoom } } };
+    });
+    setCopying({ items, picked: codes });
+  }
+
   /** Duyệt 1 bài ngay trong danh sách. */
   function approve(p: Prod) {
     if (confirm(`Đăng ${p.code} lên ${HANDLE[d(p).account]} với giá ${vnd(d(p).price)}?`)) submit([p], false);
@@ -393,6 +410,8 @@ export function Instagram({ role }: { role: Role }) {
         {(skipped.length > 0 || view === "gone") && <button className={view === "gone" ? "is-on" : ""} onClick={() => setView("gone")}>Đã xóa ({skipped.length})</button>}
       </div>
 
+      {prods.length > 0 && <div className="adm-row"><button className="adm-btn adm-btn--ghost" onClick={() => openCopy()}>Copy ảnh có khung theo đợt up</button></div>}
+
       {log.length > 0 && (
         <div className="adm-card">
           <ul className="adm-log">{log.map((l, i) => <li key={i}>{l}</li>)}</ul>
@@ -445,7 +464,8 @@ export function Instagram({ role }: { role: Role }) {
                 {log.length > 0 && <p className="adm-ig-last" role="status">{log[log.length - 1] === DONE && log.length > 1 ? log[log.length - 2] : log[log.length - 1]}</p>}
                 {owner && picked.length > 1 && <select value={gap} onChange={(e) => setGap(Number(e.target.value))}>{GAPS.map(([v, l]) => <option key={v} value={v}>{l}</option>)}</select>}
                 {making && <p className="adm-ig-last" role="status">{making}</p>}
-                {picked.length > 0 && <><button className="adm-btn adm-btn--ghost adm-ig-del" disabled={running || !!making} onClick={() => setSkip(picked, true)}>{`Xóa ${picked.length} bài`}</button>
+                {picked.length > 0 && <><button className="adm-btn adm-btn--ghost adm-ig-copy" disabled={!!making} onClick={() => openCopy(picked.map((p) => p.code))}>{`Copy ${picked.length} ảnh khung`}</button>
+                <button className="adm-btn adm-btn--ghost adm-ig-del" disabled={running || !!making} onClick={() => setSkip(picked, true)}>{`Xóa ${picked.length} bài`}</button>
                 <button className="adm-btn adm-btn--ghost" disabled={running || !!making} onClick={() => submit(picked, true)}>{`Lưu ${picked.length} đôi để sau`}</button>
                 {owner && <button className="adm-btn" disabled={running || !!making || !anyReady} onClick={() => submit(picked, false)}>
                   {running ? "Đang đăng…" : `Duyệt & đăng ${picked.length} đôi`}
@@ -491,6 +511,7 @@ export function Instagram({ role }: { role: Role }) {
         </>
       ))}
 
+      {copying && <CopyFramed items={copying.items} picked={copying.picked} onClose={() => setCopying(null)} />}
       {editDraft && (
         <IgEditor key={editDraft.code} code={editDraft.code} handle={HANDLE[d(editDraft).account]} images={editDraft.images} caption={captionOf(editDraft)}
           frames={frames} text={frameText(editDraft, "", d(editDraft).price)} onFixPhotos={() => setFix(editDraft.code)} pick={pickOf(editDraft)} auto={autoFrame(editDraft)}
