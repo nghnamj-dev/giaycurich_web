@@ -5,6 +5,7 @@
  * Chạy bằng onnxruntime-web (WASM). File: public/models/isnet-u8.onnx, public/ort/*.
  */
 import type * as OrtNS from "onnxruntime-web";
+import { cleanMask } from "@/lib/cutmask";
 import { sb, publicImageUrl } from "@/lib/sb-browser";
 
 const MODEL = "/models/isnet-u8.onnx";
@@ -58,13 +59,13 @@ export async function removeBackground(src: string | Blob, onStatus?: (s: string
   // 2) mặt nạ 0..255
   let lo = Infinity, hi = -Infinity;
   for (let i = 0; i < n; i++) { if (m[i] < lo) lo = m[i]; if (m[i] > hi) hi = m[i]; }
+  const mask = new Uint8Array(n);
+  for (let i = 0; i < n; i++) mask[i] = Math.round(((m[i] - lo) / (hi - lo + 1e-8)) * 255);
+  if (!cleanMask(mask, SIDE, SIDE)) throw new Error("Không tìm thấy giày trong ảnh");
   const maskC = canvas(SIDE, SIDE);
   const mctx = maskC.getContext("2d")!;
   const mImg = mctx.createImageData(SIDE, SIDE);
-  for (let i = 0; i < n; i++) {
-    const a = Math.round(((m[i] - lo) / (hi - lo + 1e-8)) * 255);
-    mImg.data[i * 4 + 3] = a; // chỉ cần kênh trong suốt
-  }
+  for (let i = 0; i < n; i++) mImg.data[i * 4 + 3] = mask[i]; // chỉ cần kênh trong suốt
   mctx.putImageData(mImg, 0, 0);
 
   // 3) ảnh gốc (tối đa 1200px) + mặt nạ phóng lên cùng cỡ
