@@ -7,6 +7,7 @@ import { sizeChart } from "@/data/size-chart";
 import { parseName, uploadImage } from "./images";
 import { cutCover } from "./cutout";
 import { PhoneBulk } from "./PhoneBulk";
+import { FixPhotos } from "./FixPhotos";
 import { parseKiotViet, type KvParse } from "./kiotviet";
 import type { Role } from "./AdminApp";
 
@@ -27,6 +28,7 @@ export function Products({ role }: { role: Role }) {
   const [q, setQ] = useState("");
   const [edit, setEdit] = useState<Row | null>(null);
   const [isNew, setIsNew] = useState(false);
+  const [fix, setFix] = useState("");
   const [msg, setMsg] = useState("");
   const [bulk, setBulk] = useState<string[]>([]);
 
@@ -255,6 +257,7 @@ export function Products({ role }: { role: Role }) {
                   📷 {p.images.length ? "Thêm ảnh" : "Chọn ảnh"}
                   <input type="file" accept="image/*" multiple disabled={!!upCode} onChange={(e) => { addPhotos(p, e.target.files); e.target.value = ""; }} />
                 </label>
+                {p.images.length > 0 && <button className="adm-btn adm-btn--ghost" disabled={!!upCode || cutting} onClick={() => setFix(p.code)}>Sửa ảnh</button>}
                 <button className="adm-btn adm-btn--ghost" onClick={() => { setEdit(p); setIsNew(false); }}>Sửa</button>
                 {p.images.length > 0 && <button className="adm-btn adm-btn--ghost" disabled={cutting} onClick={() => runCut([{ code: p.code, cover: p.images[0] }])}>✂️ {p.cutout ? "Tách lại" : "Tách nền"}</button>}
                 {p.cutout && <button className="adm-btn adm-btn--ghost" onClick={() => revertCut(p)}>Dùng ảnh gốc</button>}
@@ -265,6 +268,7 @@ export function Products({ role }: { role: Role }) {
         })}
       </div>
 
+      {fix && <FixPhotos key={fix} code={fix} onClose={() => setFix("")} onChanged={(m) => { if (m) setUpMsg((x) => ({ ...x, [fix]: m })); else setUpMsg((x) => ({ ...x, [fix]: `✓ ${fix}: đã lưu ảnh mới` })); load(); }} />}
       {edit && <Editor row={edit} isNew={isNew} role={role} codes={list.map((p) => p.code)} onClose={() => setEdit(null)} onSaved={(job) => { setEdit(null); load(); if (job) runCut([job]); }} />}
     </section>
   );

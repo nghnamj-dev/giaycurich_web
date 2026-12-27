@@ -1,13 +1,33 @@
 /* Trang quản trị: gọn, dễ bấm trên điện thoại, cùng màu sage của web */
 .adm-body { background: var(--off); color: var(--ink); font-family: var(--font), system-ui, sans-serif; margin: 0; }
 .adm-center { min-height: 100vh; display: grid; place-items: center; padding: 20px; }
-.adm-top { position: sticky; top: 0; z-index: 10; display: flex; flex-wrap: wrap; align-items: center; gap: 10px 18px; padding: 10px 16px; background: var(--off); border-bottom: 2px solid var(--ink); }
+.adm-top { position: sticky; top: 0; z-index: 10; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px 18px; padding: 10px 16px; background: var(--off); border-bottom: 2px solid var(--ink); }
 .adm-brand { font-weight: 800; font-size: 20px; text-decoration: none; color: var(--ink); }
 .adm-brand small, .adm-login h1 small { font-size: 12px; font-weight: 700; color: var(--sage-deep); margin-left: 4px; }
 .adm-tabs { display: flex; gap: 6px; }
-.adm-tabs button, .adm-chips button, .adm-seg button { border: 2px solid var(--ink); background: #fff; border-radius: 999px; padding: 6px 14px; font: inherit; font-weight: 700; cursor: pointer; }
-.adm-tabs button.is-on, .adm-chips button.is-on, .adm-seg button.is-on { background: var(--ink); color: #fff; }
-.adm-me { margin-left: auto; display: flex; gap: 10px; align-items: center; font-size: 13px; color: var(--muted); }
+.adm-tabs > button, .adm-more > button, .adm-chips button, .adm-seg button { border: 2px solid var(--ink); background: #fff; border-radius: 999px; padding: 6px 14px; font: inherit; font-weight: 700; cursor: pointer; }
+.adm-tabs > button.is-on, .adm-more > button.is-on, .adm-chips button.is-on, .adm-seg button.is-on { background: var(--ink); color: #fff; }
+/* Nút "Thêm": mục ít dùng + tài khoản */
+.adm-more { position: relative; }
+.adm-more__list { position: absolute; top: calc(100% + 8px); right: 0; z-index: 20; width: max-content; min-width: 210px; max-width: min(300px, calc(100vw - 24px)); background: #fff; border: 2px solid var(--ink); border-radius: 14px; box-shadow: 3px 3px 0 var(--ink); padding: 6px; }
+.adm-more__list[hidden] { display: none; }
+.adm-more__list > button { display: block; width: 100%; min-height: 44px; padding: 8px 12px; border: 0; border-radius: 9px; background: none; font: inherit; font-weight: 700; color: var(--ink); text-align: left; cursor: pointer; }
+.adm-more__list > button:hover { background: var(--sage-soft); }
+.adm-more__list > button.is-on { background: var(--ink); color: #fff; }
+.adm-more__me { display: grid; justify-items: start; gap: 4px; padding: 8px 12px 6px; font-size: 13px; color: var(--muted); }
+.adm-more__me span { max-width: 100%; overflow-wrap: anywhere; }
+.adm-more__me .adm-link { min-height: 36px; font-size: 14px; }
+.adm-more__list > button + .adm-more__me { margin-top: 6px; border-top: 1.5px solid var(--line); }
+@media (max-width: 759px) {
+  .adm-top { padding: 8px 12px; gap: 8px; }
+  .adm-tabs { width: 100%; }
+  .adm-tabs > button, .adm-more > button { padding: 7px 11px; font-size: 14px; white-space: nowrap; }
+  .adm-more { margin-left: auto; }
+}
+@media (max-width: 379px) {
+  .adm-tabs { gap: 4px; }
+  .adm-tabs > button, .adm-more > button { padding: 7px 8px; font-size: 13.5px; }
+}
 .adm-main { max-width: 1100px; margin: 0 auto; padding: 18px 14px 60px; }
 .adm-card { background: #fff; border: 2px solid var(--ink); border-radius: 16px; padding: 16px; box-shadow: 3px 3px 0 var(--ink); margin-bottom: 14px; }
 .adm-login { width: min(380px, 100%); display: grid; gap: 12px; }
@@ -39,9 +59,18 @@
 .adm-order header { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
 .adm-order header b { font-size: 18px; }
 .adm-order time { margin-left: auto; color: var(--muted); font-size: 13px; }
+.adm-order__info { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 12px; align-items: start; }
+.adm-order__pic { display: block; width: 128px; height: 128px; border: 2px solid var(--ink); border-radius: 12px; overflow: hidden; background: var(--off); }
+.adm-order__pic img { display: block; width: 100%; height: 100%; object-fit: cover; }
+.adm-order__pic--none { display: grid; place-items: center; padding: 8px; text-align: center; font-size: 13px; color: var(--muted); border: 1.5px dashed var(--line); }
 .adm-order dl { display: grid; grid-template-columns: 70px 1fr; gap: 4px 10px; margin: 0; font-size: 15px; }
 .adm-order dt { color: var(--muted); font-weight: 600; }
-.adm-order dd { margin: 0; }
+.adm-order dd { margin: 0; overflow-wrap: anywhere; }
+@media (max-width: 599px) {
+  .adm-order__info { gap: 10px; }
+  .adm-order__pic { width: 92px; height: 92px; }
+  .adm-order dl { grid-template-columns: 50px minmax(0, 1fr); gap: 4px 8px; }
+}
 .adm-order__act { display: flex; flex-wrap: wrap; gap: 8px; }
 .adm-note-in { width: 100%; font-size: 14px !important; border-width: 1.5px !important; border-color: var(--line) !important; }
 .adm-tag { font-size: 12px; font-weight: 800; background: var(--sage-soft); border-radius: 999px; padding: 2px 9px; }
@@ -117,3 +146,125 @@
 .adm-phone__row img.is-cover { outline: 3px solid var(--ink); outline-offset: -3px; }
 .adm-track { display: grid; grid-template-columns: auto 1fr; align-items: center; gap: 8px; font-size: 13px; font-weight: 700; }
 .adm-track input { width: 100%; font-size: 14px !important; }
+
+/* Tab Đăng Instagram */
+.adm-ig-acc ul { list-style: none; padding: 0; margin: 8px 0 0; display: grid; gap: 6px; }
+.adm-ig-acc ol { padding-left: 18px; }
+.adm-ig-tpl { display: grid; gap: 4px; font-size: 13px; font-weight: 700; margin: 10px 0; }
+.adm-ig-tpl textarea { width: 100%; font-size: 15px !important; line-height: 1.45; }
+.adm-ig-head { margin-bottom: 8px; align-items: center; }
+.adm-ig-head label { display: flex; gap: 8px; align-items: center; font-weight: 700; }
+.adm-ig-ctl { gap: 8px; align-items: end; }
+.adm-ig-ctl label { display: grid; gap: 2px; font-size: 12px; font-weight: 700; }
+.adm-ig-go { position: sticky; bottom: 0; display: flex; flex-wrap: wrap; gap: 10px; align-items: center; justify-content: flex-end; background: var(--off); border-top: 2px solid var(--ink); padding: 10px 0; margin-top: 12px; }
+.adm-ig-go label { display: flex; gap: 6px; align-items: center; font-size: 14px; margin-right: auto; }
+.adm-ig-err { display: block; color: var(--sold) !important; }
+/* Khung xem thử bài Instagram */
+.adm-igp { display: grid; gap: 16px; margin-top: 12px; }
+.adm-igp__phone { border: 1.5px solid var(--line); border-radius: 12px; overflow: hidden; background: #fff; max-width: 340px; width: 100%; justify-self: center; align-self: start; }
+.adm-igp__top { display: flex; align-items: center; gap: 8px; padding: 8px 10px; font-size: 14px; }
+.adm-igp__top i { width: 28px; height: 28px; border-radius: 50%; background: var(--sage); display: grid; place-items: center; font-style: normal; font-weight: 800; }
+.adm-igp__pic { position: relative; background: var(--sage-soft); display: grid; place-items: center; overflow: hidden; }
+.adm-igp__pic img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+.adm-igp__pic span { position: absolute; top: 10px; right: 10px; background: rgba(0,0,0,.65); color: #fff; font-size: 12px; border-radius: 999px; padding: 3px 9px; }
+.adm-igp__pic button { position: absolute; top: calc(50% - 18px); width: 36px; height: 36px; border: 0; border-radius: 50%; background: rgba(255,255,255,.88); color: #000; font-size: 22px; line-height: 1; cursor: pointer; }
+.adm-igp__pic .is-prev { left: 8px; }
+.adm-igp__pic .is-next { right: 8px; }
+.adm-igp__cap { white-space: pre-wrap; overflow-wrap: anywhere; font-size: 14px; line-height: 1.45; margin: 0; padding: 10px 12px 14px; }
+.adm-igp__edit { display: grid; gap: 6px; align-content: start; justify-items: start; }
+.adm-igp__edit label, .adm-igp__edit textarea { width: 100%; }
+.adm-igp__edit small { color: var(--muted); }
+@media (min-width: 760px) { .adm-igp { grid-template-columns: 320px 1fr; } }
+.adm-igp__edit textarea { font-weight: 400; line-height: 1.45; }
+.adm-ig-head label input { flex: none; width: 20px; height: 20px; }
+.adm-ig-ctl select { grid-column: auto; justify-self: stretch; }
+@media (max-width: 759px) {
+  .adm-ig-ctl > .adm-btn { width: 100%; }
+  .adm-ig-go { gap: 6px; }
+  .adm-ig-go label { width: 100%; font-size: 13px; }
+  .adm-ig-go select { width: 100%; padding: 6px 10px; }
+  .adm-ig-go .adm-btn { flex: 1 1 0; padding: 8px 6px; font-size: 14px; }
+}
+/* khung ảnh Instagram */
+.adm-igp__frame { position: absolute; inset: 0; }
+.adm-igp__frame[hidden] { display: none; }
+.adm-igp__frame canvas { width: 100%; height: 100%; display: block; }
+.adm-igp__frame .adm-ig-err { position: absolute; left: 8px; right: 8px; bottom: 8px; margin: 0; padding: 6px 8px; background: #fff; border-radius: 6px; font-size: 13px; }
+.adm-igp__fr { width: 100%; border: 1.5px solid var(--line); border-radius: 10px; padding: 8px 12px 10px; margin: 0 0 6px; display: grid; gap: 8px; justify-items: start; }
+.adm-igp__fr legend { font-weight: 800; font-size: 14px; padding: 0 4px; }
+.adm-igp__fr label { display: grid; gap: 2px; font-size: 13px; font-weight: 700; }
+.adm-igp__fr select, .adm-igp__fr input { width: 100%; }
+.adm-igp__fr input[type="range"] { padding: 0; accent-color: var(--ink); height: 28px; }
+.adm-ig-frame { display: flex !important; align-items: center; gap: 6px; }
+.adm-ig-frame i { flex: none; width: 10px; height: 10px; border-radius: 3px; }
+.adm-ig-frame .is-nam { background: #7f9450; }
+.adm-ig-frame .is-nu { background: #b8475f; }
+.adm-frames { display: grid; grid-template-columns: repeat(2, minmax(0, 260px)); gap: 16px; margin: 12px 0; }
+.adm-frames > div { display: grid; gap: 6px; align-content: start; }
+.adm-frames canvas { width: 100%; height: auto; display: block; border-radius: 8px; border: 1.5px solid var(--line); }
+@media (max-width: 759px) { .adm-igp__cap { max-height: 6.4em; overflow-y: auto; } }
+
+/* Tab Gửi khách */
+.adm-send__head h2 { font-size: 19px; margin: 12px 0 4px; }
+.adm-send__all { display: inline-flex; align-items: center; gap: 10px; font-weight: 700; padding: 8px 2px; margin-bottom: 6px; cursor: pointer; }
+.adm .adm-send__all input { width: 24px; height: 24px; margin: 0; padding: 0; accent-color: var(--sage-deep); cursor: pointer; }
+.adm-send__grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(105px, 1fr)); gap: 10px; }
+.adm-send__grid.is-detail { grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); }
+.adm-send__it { position: relative; border: 2px solid var(--ink); border-radius: 10px; background: #fff; overflow: hidden; opacity: .5; }
+.adm-send__it.is-on { opacity: 1; box-shadow: 0 0 0 3px var(--sage); }
+.adm-send__open { display: block; width: 100%; padding: 0; border: 0; background: none; font: inherit; color: inherit; text-align: left; cursor: pointer; }
+.adm-send__open img { display: block; width: 100%; aspect-ratio: 1; object-fit: cover; background: var(--sage-soft); }
+.is-detail .adm-send__open img { aspect-ratio: 3 / 4; }
+.adm-send__open span { display: block; padding: 5px 7px; font-size: 12px; font-weight: 700; line-height: 1.35; }
+.adm-send__tick { position: absolute; top: 0; right: 0; width: 46px; height: 46px; padding: 0; border: 0; background: none; display: grid; place-items: center; cursor: pointer; }
+.adm-send__tick i { width: 28px; height: 28px; border: 2px solid var(--ink); border-radius: 50%; background: #fff; color: var(--ink); display: grid; place-items: center; font: 700 14px system-ui; }
+.is-on .adm-send__tick i { background: var(--sage); }
+.adm-send__go { position: sticky; bottom: 0; z-index: 5; background: var(--off); border-top: 2px solid var(--ink); padding: 10px 14px calc(10px + env(safe-area-inset-bottom)); margin: 16px -14px 0; font-size: 14px; }
+.adm-send__go > div, .adm-send__warn .adm-card > div { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 8px; }
+.adm-send__go .adm-btn, .adm-send__warn .adm-btn { padding: 12px 8px; font-size: 16px; }
+.adm-send__go .adm-btn:disabled { cursor: default; }
+.adm-send__warn { place-items: center; }
+.adm-send__warn .adm-card { width: min(400px, 100%); margin: 0; }
+.adm-send__warn h3 { margin: 0 0 6px; font-size: 19px; line-height: 1.35; }
+
+/* Ô Sửa ảnh (ảnh gắn sai mã) */
+.adm-fix { z-index: 60; }
+.adm-fix fieldset { border: 0; padding: 0; margin: 0; min-width: 0; }
+.adm-fix__who { margin: 8px 0 12px; font-size: 15px; line-height: 1.5; }
+.adm-fix .adm-row { align-items: center; }
+.adm-fix__grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); gap: 10px; margin: 12px 0; }
+.adm-fix__grid figure { position: relative; margin: 0; border: 2px solid var(--line); border-radius: 10px; overflow: hidden; background: #fff; }
+.adm-fix__grid figure.is-new { border-color: var(--sage-deep); }
+.adm-fix__grid img { display: block; width: 100%; aspect-ratio: 1; object-fit: cover; background: var(--sage-soft); }
+.adm-fix__grid figure > span { position: absolute; top: 6px; left: 6px; background: rgba(0,0,0,.65); color: #fff; font-size: 12px; font-weight: 700; border-radius: 999px; padding: 2px 8px; }
+.adm-fix__grid figcaption { display: grid; grid-template-columns: 1fr 1.4fr 1.2fr 1fr; }
+.adm-fix__grid figcaption > * { display: grid; place-items: center; min-height: 40px; padding: 0; border: 0; background: none; font: inherit; font-size: 13px; font-weight: 700; color: var(--ink); cursor: pointer; }
+.adm-fix__grid figcaption > :disabled { opacity: .3; cursor: default; }
+
+/* ô "Chờ set SOLD" */
+.adm-sold h2 { margin: 0; font-size: 18px; }
+.adm-sold__list { display: grid; grid-template-columns: repeat(auto-fill, minmax(100px, 1fr)); gap: 12px; margin-top: 10px; }
+.adm-sold__list a { display: grid; gap: 2px; align-content: start; min-width: 0; color: inherit; text-decoration: none; }
+.adm-sold__list img, .adm-sold__none { width: 100%; aspect-ratio: 1; object-fit: cover; border: 2px solid var(--ink); border-radius: 12px; background: var(--sage-soft); }
+.adm-sold__none { display: grid; place-items: center; font-size: 12px; color: var(--muted); }
+.adm-sold__list b { text-decoration: underline; }
+.adm-sold__list small { color: var(--muted); font-size: 12px; overflow-wrap: anywhere; }
+
+/* Chờ duyệt: mỗi đôi 1 bài có sẵn */
+.adm-ig-grid { display: grid; gap: 14px; grid-template-columns: repeat(auto-fill, minmax(min(100%, 270px), 1fr)); margin-top: 8px; }
+.adm-ig-card { display: flex; flex-direction: column; gap: 8px; background: #fff; border: 2px solid var(--ink); border-radius: 12px; padding: 10px; min-width: 0; }
+.adm-ig-card.is-on { box-shadow: 0 0 0 3px var(--sage); }
+.adm-ig-card p { margin: 0; font-size: 14px; }
+.adm-ig-card small { color: var(--muted); }
+.adm-ig-pick { display: flex; align-items: center; gap: 8px; min-height: 32px; cursor: pointer; }
+.adm-ig-pick input { flex: none; width: 20px; height: 20px; }
+.adm-ig-pick small { margin-left: auto; }
+.adm-ig-thumb { display: block; padding: 0; border: 0; border-radius: 8px; overflow: hidden; background: var(--sage-soft); aspect-ratio: 4 / 5; cursor: pointer; }
+.adm-ig-thumb canvas, .adm-ig-thumb img { display: block; width: 100%; height: 100%; object-fit: cover; }
+.adm-ig-card .adm-ig-cap { color: var(--muted); font-size: 13px; line-height: 1.4; white-space: pre-line; overflow-wrap: anywhere; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 4; overflow: hidden; }
+.adm-ig-card .adm-ig-ctl { display: grid; align-items: start; grid-template-columns: 1fr 1fr; margin-top: auto; }
+.adm-ig-card .adm-ig-ctl > * { width: 100%; min-width: 0; }
+.adm-ig-card .adm-ig-ctl input, .adm-ig-card .adm-ig-ctl select { width: 100%; min-width: 0; }
+.adm-ig-card .adm-btn { padding: 9px 8px; font-size: 14px; }
+.adm-ig-last { width: 100%; margin: 0; font-size: 14px; overflow-wrap: anywhere; }
+.adm-ig-card .adm-ig-ctl select { padding: 9px 4px 9px 8px; font-size: 14px; }
