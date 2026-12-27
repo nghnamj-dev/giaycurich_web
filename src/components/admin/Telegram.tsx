@@ -72,7 +72,7 @@ export function Telegram() {
           <li>Gửi 6–7 ảnh của <b>1 đôi</b> vào nhóm (gửi ảnh bìa đầu tiên, ảnh chưa có khung).</li>
           <li>Nhắn <b>mã hàng KiotViet</b> ngay sau đó, vd. <code>HH000026</code> (hoặc ghi mã ở chú thích ảnh).</li>
           <li>Bot trả lời ✅ kèm link khi ảnh đã lên web. Gửi lại ảnh + mã = thay ảnh cũ.</li>
-          <li>Đôi đó phải có sẵn trên web (nhập file KiotViet trước).</li>
+          <li>Gửi ảnh trước hay file Excel trước đều được. Mã chưa có trên web thì bot giữ ảnh, có file là tự up.</li>
         </ol>
       </div>
 

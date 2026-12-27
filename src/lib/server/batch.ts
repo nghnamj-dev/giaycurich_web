@@ -15,6 +15,10 @@ export async function kickBatch(origin: string) {
   }).catch(() => null); // hết 4 giây thì thôi chờ, máy chủ bên kia vẫn chạy tiếp
 }
 
+/** Ảnh gửi trước, giờ mã đã có trên web → vào hàng đợi up. released = mã vừa chuyển, waiting = mã vẫn chờ file Excel. */
+export const releaseHolds = () => botDb<{ released: string[]; waiting: string[] }>("hold_release")
+  .catch((e) => { console.error("[holds]", (e as Error).message); return { released: [] as string[], waiting: [] as string[] }; });
+
 type Job = { id: number; code: string; file_ids: string[]; pos: number; batch_id: number; chat_id: number; start_msg: number; progress_msg: number | null; total: number };
 type Done = { batch_id: number; chat_id: number; start_msg: number; progress_msg: number | null; total: number; done: number; failed: number; left: number; failed_codes: string[]; finished: boolean };
 
@@ -23,6 +27,7 @@ export async function runBatch(budgetMs: number): Promise<{ processed: number; m
   const t0 = Date.now();
   let processed = 0;
   const notCut = new Map<number, string[]>();
+  await releaseHolds(); // vd. mã vừa được thêm trong /admin
   while (Date.now() - t0 < budgetMs) {
     const { job } = await botDb<{ job: Job | null }>("job_next");
     if (!job) return { processed, more: false };
