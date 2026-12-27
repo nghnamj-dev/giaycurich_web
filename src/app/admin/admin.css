@@ -268,3 +268,7 @@
 .adm-ig-card .adm-btn { padding: 9px 8px; font-size: 14px; }
 .adm-ig-last { width: 100%; margin: 0; font-size: 14px; overflow-wrap: anywhere; }
 .adm-ig-card .adm-ig-ctl select { padding: 9px 4px 9px 8px; font-size: 14px; }
+.adm-ig-cardhead { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.adm-ig-cardhead .adm-ig-pick { flex: 1; min-width: 0; }
+.adm-ig-cardhead .adm-link { min-height: 40px; padding: 0 4px; }
+.adm-ig-del { color: var(--sold); }
