@@ -88,10 +88,11 @@ export async function importFile(chatId: number, doc: Doc, msgId: number) {
       ...kv.items.map((i) => ({ code: i.code, name: i.name, brand: i.brand, size: i.sizeEU, cm: i.lengthCm, price: i.price, stock: i.stock, row: i.row })),
       ...kv.skipped.filter((s) => s.code).map((s) => ({ code: s.code, name: null, stock: s.stock, row: s.row })),
     ];
-    if (!items.length) return reply(chatId, "⚠️ File không có đôi nào đọc được. Chưa đổi gì trên web.", msgId);
+    const noCode = kv.skipped.filter((s) => !s.code); // trống mã / mã lạ / trùng mã trong file
+    if (!items.length) return reply(chatId, ["⚠️ File không có đôi nào đọc được. Chưa đổi gì trên web.", ...rowNotes(noCode)].join("\n\n"), msgId);
     const r = await botDb<Report>("kv_import", { chat_id: chatId, items, has_stock: !!kv.hasStock }).catch((e) => ({ ok: false, error: (e as Error).message }) as Report);
     const why = new Map(kv.skipped.filter((s) => s.code).map((s) => [s.code!, s.reason]));
-    await reply(chatId, importReport(r, items.length, !!kv.hasStock, why), msgId);
+    await reply(chatId, importReport(r, items.length, !!kv.hasStock, why, noCode), msgId);
   } catch (e) {
     console.error("[stock] file KiotViet lỗi", (e as Error).message);
     await reply(chatId, `⚠️ Không đọc được file (${(e as Error).message}). Chưa đổi gì trên web.`, msgId);
@@ -101,10 +102,13 @@ export async function importFile(chatId: number, doc: Doc, msgId: number) {
 /** Tối đa 20 dòng mỗi mục (tin Telegram dài nhất 4096 ký tự). */
 function section(title: string, lines: string[]) {
   if (!lines.length) return [];
-  return [`${title}\n${lines.slice(0, 20).map((l) => `• ${l}`).join("\n")}${lines.length > 20 ? `\n… và ${lines.length - 20} đôi nữa` : ""}`];
+  return [`${title}\n${lines.slice(0, 20).map((l) => `• ${l}`).join("\n")}${lines.length > 20 ? `\n… và ${lines.length - 20} dòng nữa` : ""}`];
 }
 
-export function importReport(r: Report, total: number, hasStock: boolean, why: Map<string, string>): string {
+const rowNotes = (rows: { row: number; reason: string }[]) =>
+  section(`❗ Bỏ qua ${rows.length} dòng không có mã đúng:`, rows.map((r) => `Dòng ${r.row}: ${r.reason}`));
+
+export function importReport(r: Report, total: number, hasStock: boolean, why: Map<string, string>, noCode: { row: number; reason: string }[] = []): string {
   if (!r.ok) {
     if (r.error === "batch_open") return `✋ File có ${r.n} đôi mới, nhưng nhóm đang gửi ảnh dở. Chưa đổi gì trên web.\nNhắn "xong" (hoặc "huỷ") cho đợt ảnh đó trước, rồi thả lại file.`;
     if (r.error === "too_many_new") return `✋ File có tới ${r.n} đôi chưa có trên web, nhiều bất thường nên mình chưa đổi gì.\nNếu đúng là muốn thêm hết, nhập file trong trang quản trị → Giày.`;
@@ -121,6 +125,7 @@ export function importReport(r: Report, total: number, hasStock: boolean, why: M
       r.differ.map((d) => d.order_no ? `${d.code}: đơn web ${d.order_no}, cần lên đơn trong KiotViet` : `${d.code}: chưa lên hóa đơn KiotViet, hoặc khách trả hàng thì nhắn "mở lại ${d.code}"`)),
     ...section(`🤝 ${r.holding.length} đôi đang giữ cho khách web (giữ nguyên):`, r.holding.map((h) => `${h.code}: đơn ${h.order_no}`)),
     ...section(`❗ ${r.bad.length} đôi ghi sai tên, size hoặc giá trong KiotViet (chưa cập nhật tên, giá):`, r.bad.map((c) => why.get(c) ?? c)),
+    ...rowNotes(noCode),
   ];
   const head = parts.length ? `📄 Đã đọc ${total} dòng trong file.` : `✅ Đã đọc ${total} dòng trong file. Web và KiotViet đang khớp nhau, không có gì phải đổi.`;
   const tail = [
