@@ -23,6 +23,12 @@ const empty = (code: string): Row => ({
   status: "available", locked_until: null, sold_at: null, published_at: new Date().toISOString(), note_vi: null, note_en: null, is_sample: false,
 });
 
+/** Nhờ máy chủ up các ảnh nhân viên đã gửi trước vào nhóm Telegram cho mã vừa thêm. */
+async function upHeldPhotos() {
+  const { data } = await sb().auth.getSession();
+  await fetch("/api/telegram/batch", { method: "POST", headers: { Authorization: `Bearer ${data.session?.access_token ?? ""}` } }).catch(() => null);
+}
+
 export function Products({ role }: { role: Role }) {
   const [list, setList] = useState<Row[]>([]);
   const [q, setQ] = useState("");
@@ -308,6 +314,7 @@ function Editor({ row, isNew, role, codes, onClose, onSaved }: { row: Row; isNew
       };
       const { error } = isNew ? await sb().from("products").insert(data) : await sb().from("products").update(data).eq("code", row.code);
       if (error) throw error;
+      if (isNew) upHeldPhotos();
       onSaved(images.length && (images[0] !== row.images[0] || !r.cutout) ? { code, cover: images[0] } : undefined);
     } catch (e2) {
       setErr(`Lỗi: ${(e2 as Error).message}`);
@@ -416,6 +423,7 @@ function KvImport({ list, onDone }: { list: Row[]; onDone: () => void }) {
       else added++;
     }
     setLog(`Xong: thêm mới ${added} đôi (đang ẩn, chờ ảnh), cập nhật ${updated} đôi${sold ? `, chuyển ${sold} đôi sang Sold vì tồn kho = 0` : ""}.${errs.length ? ` Lỗi: ${errs.join("; ")}` : ""} Gửi ảnh hàng loạt: vào nhóm Telegram nhắn "bắt đầu", gửi ảnh theo đúng thứ tự file (6 ảnh/đôi), rồi nhắn "xong".`);
+    if (added) upHeldPhotos();
     setRes(null); setBusy(false); onDone();
   }
 

@@ -29,6 +29,10 @@ Deno.serve(async (req) => {
     // ---- Cập nhật kho: "bán <mã>" / "mở lại <mã>" và file KiotViet thả vào nhóm ----
     case "stock_set": { const { data, error } = await sb.rpc("tg_stock_set", { p_codes: b.codes, p_sold: !!b.sold }); return J(error ? { error: error.message } : { items: data }, error ? 500 : 200); }
     case "kv_import": { const { data, error } = await sb.rpc("tg_kv_import", { p_chat: b.chat_id, p_items: b.items, p_has_stock: !!b.has_stock }); return J(error ? { ok: false, error: error.message } : data); }
+    // ---- Ảnh gửi trước khi mã có trên web: giữ theo mã, có mã thì chuyển sang hàng đợi up ----
+    case "hold_put": { const { error } = await sb.rpc("tg_hold_put", { p_chat: b.chat_id, p_from: b.from_id, p_msg: b.message_id, p_code: b.code, p_file_ids: b.file_ids }); return J(error ? { error: error.message } : { ok: true }, error ? 500 : 200); }
+    case "hold_release": { const { data, error } = await sb.rpc("tg_hold_release"); return J(error ? { error: error.message } : data, error ? 500 : 200); }
+    case "hold_drop": { const { error } = await sb.from("tg_holds").delete().eq("code", b.code); return J({ ok: !error, error: error?.message }); }
     case "bank_tx": { // 1 giao dịch SePay (đã kiểm chữ ký ở Vercel) → khớp mã đơn DHxxxx, đủ tiền thì đơn thành "đã trả"
       const { data, error } = await sb.rpc("apply_bank_tx", { p: b.tx });
       return J(error ? { error: error.message } : data, error ? 500 : 200);

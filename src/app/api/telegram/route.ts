@@ -7,6 +7,7 @@
  * GỬI HÀNG LOẠT: nhắn "bắt đầu" → gửi ảnh của nhiều đôi liền nhau, mỗi đôi đúng 6 ảnh, theo thứ tự dòng
  * trong file KiotViet nhập gần nhất → nhắn "xong". Bot chia mỗi 6 ảnh = 1 đôi, up hết lên web và tách nền ảnh đầu
  * (việc up chạy ở /api/telegram/batch). Nhắn "huỷ" để bỏ đợt đang gửi.
+ * Mã CHƯA CÓ trên web: bot giữ ảnh theo mã (bảng tg_holds), khi file Excel hoặc /admin thêm mã đó thì tự up.
  * CẬP NHẬT KHO: nhắn "bán HH2475" / "mở lại HH2475" (nhiều mã cách nhau dấu cách), hoặc thả file .xlsx KiotViet vào nhóm
  * (xem lib/server/stock.ts).
  * Chỉ nhóm đã được chủ shop duyệt trong /admin → Telegram mới dùng được.
@@ -15,7 +16,7 @@ import { after } from "next/server";
 import { botDb, botSecret } from "@/lib/server/sb-admin";
 import { botToken, igReady, reply, webhookSecret } from "@/lib/server/telegram";
 import { uploadPair } from "@/lib/server/pair";
-import { kickBatch } from "@/lib/server/batch";
+import { kickBatch, releaseHolds } from "@/lib/server/batch";
 import { importFile, isSheet, setStock, stockCommand } from "@/lib/server/stock";
 
 export const runtime = "nodejs";
@@ -35,6 +36,8 @@ function codeFrom(text?: string) {
   const t = text.trim().replace(/^(mã|ma|code)\s*[:\-]?\s*/i, "").replace(/^#/, "").split(/\s+/)[0]?.toUpperCase() ?? "";
   return CODE.test(t) && /\d/.test(t) ? t : null;
 }
+/** Mã chưa có trên web nhưng đúng kiểu mã hàng (HH2558) → giữ ảnh chờ file Excel. Mã đơn DH1005 thì không phải mã hàng. */
+const looksLikeCode = (c: string) => /^[A-Z]{2,5}\d{3,}$/.test(c) && !/^DH\d/.test(c);
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 const site = () => process.env.NEXT_PUBLIC_SITE_URL || "https://giaycurich-web.vercel.app";
 
@@ -76,7 +79,7 @@ export async function POST(req: Request) {
   }
   if (m.document && isSheet(m.document)) {
     const doc = m.document;
-    after(() => importFile(chatId, doc, m.message_id));
+    after(() => importFile(chatId, doc, m.message_id, new URL(req.url).origin));
     return Response.json({ ok: true });
   }
 
@@ -100,12 +103,12 @@ export async function POST(req: Request) {
   // 3) Mã hàng (tin nhắn riêng, hoặc chú thích của ảnh) → gắn ảnh
   const code = codeFrom(m.text ?? m.caption);
   if (code) {
-    // chỉ mã có trên web mới làm mốc chia ảnh (chữ nhắn linh tinh không cắt ngang bộ ảnh).
+    // chỉ mã có trên web, hoặc đúng kiểu mã hàng, mới làm mốc chia ảnh (chữ nhắn linh tinh không cắt ngang bộ ảnh).
     // Ghi mốc ngay (trước khi trả lời Telegram) để mã nhắn sau biết ranh giới, dù 2 mã nhắn sát nhau.
-    const { product } = await botDb<{ product: Product | null }>("product", { code }).catch(() => ({ product: null }));
+    const { product } = await botDb<{ product: Product | null | undefined }>("product", { code }).catch(() => ({ product: undefined }));
     const group = fileId ? m.media_group_id ?? null : null;
-    if (product) await botDb("mark", { chat_id: chatId, from_id: m.from?.id ?? null, message_id: m.message_id, code, media_group_id: group }).catch(() => null);
-    after(() => attach(chatId, m.from?.id ?? null, code, m.message_id, !!fileId, group, product));
+    if (product || looksLikeCode(code)) await botDb("mark", { chat_id: chatId, from_id: m.from?.id ?? null, message_id: m.message_id, code, media_group_id: group }).catch(() => null);
+    after(() => attach(chatId, m.from?.id ?? null, code, m.message_id, !!fileId, group, product, new URL(req.url).origin));
   }
   return Response.json({ ok: true });
 }
@@ -126,8 +129,9 @@ async function waitPhotos(r: Range) {
   }
 }
 
-async function attach(chatId: number, fromId: number | null, code: string, replyTo: number, fromCaption: boolean, group: string | null, prod: Product | null) {
-  if (!prod) {
+async function attach(chatId: number, fromId: number | null, code: string, replyTo: number, fromCaption: boolean, group: string | null, prod: Product | null | undefined, origin: string) {
+  if (prod === undefined) return reply(chatId, `⚠️ ${code}: web đang bận, nhắn lại mã giúp mình nhé.`, replyTo);
+  if (!prod && !looksLikeCode(code)) {
     if (!fromCaption) await reply(chatId, `❓ Không thấy mã ${code} trên web. Nhập file KiotViet (hoặc thêm giày) trong trang quản trị trước, rồi nhắn lại mã.`, replyTo);
     return;
   }
@@ -137,15 +141,33 @@ async function attach(chatId: number, fromId: number | null, code: string, reply
   // giành đúng các ảnh nằm trên mã này (sau mã trước) để không xử lý 2 lần
   const { photos, error } = await botDb<{ photos: Photo[]; error?: string }>("claim_range", range);
   if (error) return reply(chatId, `⚠️ Lỗi: ${error}`, replyTo);
+  if (!photos?.length && !prod) {
+    if (fromCaption) return;
+    return reply(chatId, `❓ Mã ${code} chưa có trên web và mình chưa thấy ảnh nào phía trên mã. Gửi ảnh trước rồi nhắn mã ngay bên dưới, hoặc thả file Excel có mã này vào nhóm.`, replyTo);
+  }
   if (!photos?.length) return reply(chatId, `📷 Chưa thấy ảnh nào cho ${code}. Gửi ảnh của đôi này trước, rồi nhắn mã ngay bên dưới.`, replyTo);
 
   photos.sort((a, b) => a.message_id - b.message_id || a.id - b.id);
+  if (!prod) {
+    try { await botDb("hold_put", { chat_id: chatId, from_id: fromId, message_id: replyTo, code, file_ids: photos.map((p) => p.file_id) }); }
+    catch {
+      await botDb("release", { ids: photos.map((p) => p.id) }).catch(() => null);
+      return reply(chatId, `⚠️ ${code}: chưa giữ được ảnh, nhắn lại mã giúp mình nhé.`, replyTo);
+    }
+    const { released } = await releaseHolds(); // file Excel có thể vừa vào web trong lúc chờ ảnh
+    await reply(chatId, released.includes(code)
+      ? `📥 ${code}: đã nhận ${photos.length} ảnh, đang up lên web.`
+      : `📥 Đã giữ ${photos.length} ảnh cho ${code}. Mã này chưa có trên web, khi nào thả file Excel có mã này vào nhóm thì web tự up, không cần gửi lại ảnh.\nNếu ghi sai mã thì gửi lại ảnh kèm mã đúng.`, replyTo);
+    if (released.length) await kickBatch(origin);
+    return;
+  }
   const r = await uploadPair(code, photos.map((p) => p.file_id));
   if (!r.urls.length) {
     await botDb("release", { ids: photos.map((p) => p.id) });
     return reply(chatId, `⚠️ ${code}: up ảnh không được, gửi lại giúp mình nhé.`, replyTo);
   }
   if (!r.ok) return reply(chatId, `⚠️ ${code}: lưu ảnh lỗi (${r.error}).`, replyTo);
+  await botDb("hold_drop", { code }).catch(() => null); // bộ ảnh vừa gửi mới hơn bộ đang giữ (nếu có)
   const ig = !prod.images?.length && (r.shown || prod.status === "available") ? igReady(site()) : "";
   const cut = r.cut ? "\n✂️ Đã tự tách nền ảnh bìa." : "\n✂️ Chưa tách nền được ảnh bìa, web sẽ tự thử lại khi mở trang quản trị.";
   await reply(chatId,

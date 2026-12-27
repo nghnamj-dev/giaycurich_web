@@ -7,6 +7,7 @@
 import { readSheet } from "read-excel-file/node";
 import { parseKiotViet } from "@/components/admin/kiotviet";
 import { vnd } from "@/lib/format";
+import { kickBatch, releaseHolds } from "./batch";
 import { botDb } from "./sb-admin";
 import { downloadFile, reply } from "./telegram";
 
@@ -77,7 +78,7 @@ type Report = {
   differ: { code: string; order_no: string | null }[]; holding: { code: string; order_no: string }[]; bad: string[]; older: string[];
 };
 
-export async function importFile(chatId: number, doc: Doc, msgId: number) {
+export async function importFile(chatId: number, doc: Doc, msgId: number, origin: string) {
   if (!/\.xlsx$/i.test(doc.file_name ?? "")) return reply(chatId, "⚠️ Bot chỉ đọc được file .xlsx. Xuất lại từ KiotViet dạng Excel (.xlsx) rồi thả vào đây.", msgId);
   if ((doc.file_size ?? 0) > 20 * 1024 * 1024) return reply(chatId, "⚠️ File lớn hơn 20 MB, Telegram không cho bot tải. Nhập trong trang quản trị → Giày.", msgId);
   try {
@@ -91,8 +92,10 @@ export async function importFile(chatId: number, doc: Doc, msgId: number) {
     const noCode = kv.skipped.filter((s) => !s.code); // trống mã / mã lạ / trùng mã trong file
     if (!items.length) return reply(chatId, ["⚠️ File không có đôi nào đọc được. Chưa đổi gì trên web.", ...rowNotes(noCode)].join("\n\n"), msgId);
     const r = await botDb<Report>("kv_import", { chat_id: chatId, items, has_stock: !!kv.hasStock }).catch((e) => ({ ok: false, error: (e as Error).message }) as Report);
+    const holds = r.ok ? await releaseHolds() : { released: [], waiting: [] };
     const why = new Map(kv.skipped.filter((s) => s.code).map((s) => [s.code!, s.reason]));
-    await reply(chatId, importReport(r, items.length, !!kv.hasStock, why, noCode), msgId);
+    await reply(chatId, importReport(r, items.length, !!kv.hasStock, why, noCode, holds), msgId);
+    if (holds.released.length) await kickBatch(origin);
   } catch (e) {
     console.error("[stock] file KiotViet lỗi", (e as Error).message);
     await reply(chatId, `⚠️ Không đọc được file (${(e as Error).message}). Chưa đổi gì trên web.`, msgId);
@@ -105,10 +108,11 @@ function section(title: string, lines: string[]) {
   return [`${title}\n${lines.slice(0, 20).map((l) => `• ${l}`).join("\n")}${lines.length > 20 ? `\n… và ${lines.length - 20} dòng nữa` : ""}`];
 }
 
+const short = (codes: string[]) => codes.slice(0, 20).join(", ") + (codes.length > 20 ? "…" : "");
 const rowNotes = (rows: { row: number; reason: string }[]) =>
   section(`❗ Bỏ qua ${rows.length} dòng không có mã đúng:`, rows.map((r) => `Dòng ${r.row}: ${r.reason}`));
 
-export function importReport(r: Report, total: number, hasStock: boolean, why: Map<string, string>, noCode: { row: number; reason: string }[] = []): string {
+export function importReport(r: Report, total: number, hasStock: boolean, why: Map<string, string>, noCode: { row: number; reason: string }[] = [], holds: { released: string[]; waiting: string[] } = { released: [], waiting: [] }): string {
   if (!r.ok) {
     if (r.error === "batch_open") return `✋ File có ${r.n} đôi mới, nhưng nhóm đang gửi ảnh dở. Chưa đổi gì trên web.\nNhắn "xong" (hoặc "huỷ") cho đợt ảnh đó trước, rồi thả lại file.`;
     if (r.error === "too_many_new") return `✋ File có tới ${r.n} đôi chưa có trên web, nhiều bất thường nên mình chưa đổi gì.\nNếu đúng là muốn thêm hết, nhập file trong trang quản trị → Giày.`;
@@ -131,7 +135,9 @@ export function importReport(r: Report, total: number, hasStock: boolean, why: M
   const tail = [
     ...(hasStock ? [] : ['ℹ️ File không có cột "Tồn kho" nên mình không biết đôi nào đã bán.']),
     ...(r.older.length ? [`ℹ️ Bỏ qua ${r.older.length} mã cũ còn hàng trong KiotViet nhưng chưa từng có trên web (${r.older.slice(0, 5).join(", ")}${r.older.length > 5 ? "…" : ""}).`] : []),
-    ...(r.added.length ? ['📷 Gửi ảnh: nhắn "bắt đầu", gửi 6 ảnh mỗi đôi theo đúng thứ tự bot liệt kê, rồi nhắn "xong". Hoặc gửi ảnh từng đôi kèm mã.'] : []),
+    ...(holds.released.length ? [`📥 ${holds.released.length} đôi đã có ảnh gửi trước, đang up lên web: ${short(holds.released)}. Xong bot sẽ báo.`] : []),
+    ...(holds.waiting.length ? [`⏳ Còn giữ ảnh của ${holds.waiting.length} mã chưa có trên web: ${short(holds.waiting)}.`] : []),
+    ...(r.added.some((p) => !holds.released.includes(p.code)) ? ['📷 Đôi chưa có ảnh: nhắn "bắt đầu", gửi 6 ảnh mỗi đôi theo đúng thứ tự bot liệt kê, rồi nhắn "xong". Hoặc gửi ảnh từng đôi kèm mã.'] : []),
   ];
   const out = [head, ...parts, ...tail].join("\n\n");
   return out.length > 4000 ? `${out.slice(0, 3950)}\n… (còn nữa, xem trong trang quản trị → Giày)` : out;
