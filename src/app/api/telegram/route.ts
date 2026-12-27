@@ -4,6 +4,7 @@
  * (hoặc ghi mã ở chú thích ảnh/album). Bot lấy đúng các ảnh của người đó nằm PHÍA TRÊN mã này và sau mã trước
  * (theo số thứ tự tin nhắn của Telegram, nên gửi nhiều đôi liên tục hay ảnh tới trễ vẫn không lẫn), chờ ảnh về đủ rồi mới up,
  * nén thành WebP 1600px, up lên kho ảnh, gắn vào đúng đôi (thay ảnh cũ) và hiện đôi đó lên web.
+ * NHẮN NHẦM MÃ: bấm Sửa (Edit) tin nhắn mã đó → ảnh chuyển sang mã đúng, mã nhầm trở lại như trước.
  * GỬI HÀNG LOẠT: nhắn "bắt đầu" → gửi ảnh của nhiều đôi liền nhau, mỗi đôi đúng 6 ảnh, theo thứ tự dòng
  * trong file KiotViet nhập gần nhất → nhắn "xong". Bot chia mỗi 6 ảnh = 1 đôi, up hết lên web và tách nền ảnh đầu
  * (việc up chạy ở /api/telegram/batch). Nhắn "huỷ" để bỏ đợt đang gửi.
@@ -14,8 +15,8 @@
  */
 import { after } from "next/server";
 import { botDb, botSecret } from "@/lib/server/sb-admin";
-import { botToken, igReady, reply, webhookSecret } from "@/lib/server/telegram";
-import { uploadPair } from "@/lib/server/pair";
+import { botToken, ensureUpdates, igReady, reply, webhookSecret } from "@/lib/server/telegram";
+import { uploadPair, type PairResult } from "@/lib/server/pair";
 import { kickBatch, releaseHolds } from "@/lib/server/batch";
 import { importFile, isSheet, setStock, stockCommand } from "@/lib/server/stock";
 
@@ -58,7 +59,13 @@ export async function POST(req: Request) {
   }
   if (!botSecret()) return new Response("missing bot secret", { status: 500 });
 
-  const update = (await req.json().catch(() => null)) as { message?: Msg } | null;
+  const update = (await req.json().catch(() => null)) as { message?: Msg; edited_message?: Msg } | null;
+  const origin = new URL(req.url).origin;
+  after(ensureUpdates);
+  if (update?.edited_message && !update.edited_message.from?.is_bot) {
+    await edited(update.edited_message, origin);
+    return Response.json({ ok: true });
+  }
   const m = update?.message;
   if (!m || m.from?.is_bot) return Response.json({ ok: true });
 
@@ -79,7 +86,7 @@ export async function POST(req: Request) {
   }
   if (m.document && isSheet(m.document)) {
     const doc = m.document;
-    after(() => importFile(chatId, doc, m.message_id, new URL(req.url).origin));
+    after(() => importFile(chatId, doc, m.message_id, origin));
     return Response.json({ ok: true });
   }
 
@@ -96,7 +103,7 @@ export async function POST(req: Request) {
     const who = { chat_id: chatId, from_id: m.from?.id ?? null };
     if (cmd === "start") after(() => batchStart(who, m.message_id));
     if (cmd === "cancel") after(() => batchCancel(who, m.message_id));
-    if (cmd === "done") after(() => batchDone(who, m.message_id, new URL(req.url).origin));
+    if (cmd === "done") after(() => batchDone(who, m.message_id, origin));
     return Response.json({ ok: true });
   }
 
@@ -105,12 +112,33 @@ export async function POST(req: Request) {
   if (code) {
     // chỉ mã có trên web, hoặc đúng kiểu mã hàng, mới làm mốc chia ảnh (chữ nhắn linh tinh không cắt ngang bộ ảnh).
     // Ghi mốc ngay (trước khi trả lời Telegram) để mã nhắn sau biết ranh giới, dù 2 mã nhắn sát nhau.
-    const { product } = await botDb<{ product: Product | null | undefined }>("product", { code }).catch(() => ({ product: undefined }));
+    const ref: Ref = { chat_id: chatId, from_id: m.from?.id ?? null, message_id: m.message_id };
     const group = fileId ? m.media_group_id ?? null : null;
-    if (product || looksLikeCode(code)) await botDb("mark", { chat_id: chatId, from_id: m.from?.id ?? null, message_id: m.message_id, code, media_group_id: group }).catch(() => null);
-    after(() => attach(chatId, m.from?.id ?? null, code, m.message_id, !!fileId, group, product, new URL(req.url).origin));
+    if (looksLikeCode(code) || await getProduct(code)) {
+      await botDb("mark", { ...ref, code, media_group_id: group });
+      after(async () => { await waitPhotos({ ...ref, code, media_group_id: group }); await attach(ref, !!fileId, origin); });
+    } else if (!fileId) {
+      after(() => reply(chatId, `❓ Không thấy mã ${code} trên web. Nhập file KiotViet (hoặc thêm giày) trong trang quản trị trước, rồi nhắn lại mã.`, m.message_id));
+    }
   }
   return Response.json({ ok: true });
+}
+
+/** Nhân viên bấm Sửa (Edit) 1 tin nhắn cũ: chỉ quan tâm tin có mã hàng. */
+async function edited(m: Msg, origin: string) {
+  const chatId = m.chat.id;
+  if (!(await botDb<{ approved: boolean }>("chat", { chat_id: chatId, title: m.chat.title ?? null })).approved) return;
+  const text = m.text ?? m.caption;
+  if (stockCommand(text)) {
+    after(() => reply(chatId, "ℹ️ Sửa tin \"bán\" hoặc \"mở lại\" thì bot không làm lại. Nhắn nhầm mã thì nhắn tin mới: \"mở lại\" mã nhầm, rồi \"bán\" mã đúng.", m.message_id));
+    return;
+  }
+  const code = codeFrom(text);
+  if (!code || !(looksLikeCode(code) || await getProduct(code))) return;
+  const ref: Ref = { chat_id: chatId, from_id: m.from?.id ?? null, message_id: m.message_id };
+  const isPhoto = !!m.photo?.length || !!m.document;
+  const { result } = await botDb<{ result: "new" | "same" | "changed" }>("code_edit", { ...ref, code, media_group_id: isPhoto ? m.media_group_id ?? null : null });
+  if (result !== "same") after(() => attach(ref, isPhoto, origin));
 }
 
 type Product = { code: string; status: string; images: string[] };
@@ -129,52 +157,118 @@ async function waitPhotos(r: Range) {
   }
 }
 
-async function attach(chatId: number, fromId: number | null, code: string, replyTo: number, fromCaption: boolean, group: string | null, prod: Product | null | undefined, origin: string) {
-  if (prod === undefined) return reply(chatId, `⚠️ ${code}: web đang bận, nhắn lại mã giúp mình nhé.`, replyTo);
-  if (!prod && !looksLikeCode(code)) {
-    if (!fromCaption) await reply(chatId, `❓ Không thấy mã ${code} trên web. Nhập file KiotViet (hoặc thêm giày) trong trang quản trị trước, rồi nhắn lại mã.`, replyTo);
-    return;
-  }
-  const range: Range = { chat_id: chatId, from_id: fromId, message_id: replyTo, code, media_group_id: group };
-  await waitPhotos(range);
+type Turn = { state: "busy" | "none" | "claim" | "move"; code: string; old: string | null; group: string | null };
+type Ref = { chat_id: number; from_id: number | null; message_id: number };
 
-  // giành đúng các ảnh nằm trên mã này (sau mã trước) để không xử lý 2 lần
-  const { photos, error } = await botDb<{ photos: Photo[]; error?: string }>("claim_range", range);
-  if (error) return reply(chatId, `⚠️ Lỗi: ${error}`, replyTo);
-  if (!photos?.length && !prod) {
-    if (fromCaption) return;
-    return reply(chatId, `❓ Mã ${code} chưa có trên web và mình chưa thấy ảnh nào phía trên mã. Gửi ảnh trước rồi nhắn mã ngay bên dưới, hoặc thả file Excel có mã này vào nhóm.`, replyTo);
+/** Xử lý 1 tin nhắn mã, dùng chung cho tin mới và tin vừa sửa. Mã luôn đọc lại từ bảng tg_codes nên sửa lúc bot đang chờ ảnh vẫn đúng. */
+async function attach(ref: Ref, fromCaption: boolean, origin: string) {
+  const say = (t: string) => reply(ref.chat_id, t, ref.message_id);
+  let turn: Turn;
+  for (let t = 0; ; t++) {
+    turn = await botDb<Turn>("code_begin", ref);
+    if (turn.state !== "busy") break;
+    if (t >= 30) return say("⚠️ Bot đang bận up ảnh của tin này. Chờ khoảng 1 phút rồi sửa lại mã giúp mình.");
+    await sleep(2000); // lượt trước (đang up ảnh) xong mới chuyển được
   }
-  if (!photos?.length) return reply(chatId, `📷 Chưa thấy ảnh nào cho ${code}. Gửi ảnh của đôi này trước, rồi nhắn mã ngay bên dưới.`, replyTo);
+  if (turn.state === "none") return;
+  let applied: string | null = null;
+  try {
+    applied = turn.state === "move" ? await move(ref, turn, origin, say) : await claim(ref, turn, fromCaption, origin, say);
+  } catch (e) {
+    console.error("[telegram] gắn ảnh lỗi", turn.code, (e as Error).message);
+    await say(`⚠️ ${turn.code}: bot gặp lỗi, gửi lại ảnh kèm mã giúp mình nhé.`);
+  } finally {
+    await botDb("code_end", { ...ref, applied }).catch(() => null);
+  }
+}
 
+type Say = (t: string) => Promise<unknown>;
+const EDIT_TIP = "Ghi sai mã thì bấm giữ tin nhắn có mã, chọn Sửa (Edit) thành mã đúng, bot tự chuyển ảnh.";
+const getProduct = (code: string) => botDb<{ product: Product | null }>("product", { code }).then((r) => r.product);
+
+/** Tin mã mới: lấy ảnh phía trên mã rồi up, hoặc giữ chờ file Excel. Trả về mã đã nhận ảnh (null = chưa có ảnh). */
+async function claim(ref: Ref, turn: Turn, fromCaption: boolean, origin: string, say: Say): Promise<string | null> {
+  const { code } = turn;
+  const { photos, error } = await botDb<{ photos: Photo[]; error?: string }>("claim_range", { ...ref, code, media_group_id: turn.group });
+  if (error) { await say(`⚠️ Lỗi: ${error}`); return null; }
+  const prod = await getProduct(code);
+  if (!photos?.length) {
+    if (!prod && fromCaption) return null;
+    await say(prod
+      ? `📷 Chưa thấy ảnh nào cho ${code}. Gửi ảnh của đôi này trước, rồi nhắn mã ngay bên dưới.\n${EDIT_TIP}`
+      : `❓ Mã ${code} chưa có trên web và mình chưa thấy ảnh nào phía trên mã. Gửi ảnh trước rồi nhắn mã ngay bên dưới, hoặc thả file Excel có mã này vào nhóm.\n${EDIT_TIP}`);
+    return null;
+  }
   photos.sort((a, b) => a.message_id - b.message_id || a.id - b.id);
+  const files = photos.map((p) => p.file_id);
   if (!prod) {
-    try { await botDb("hold_put", { chat_id: chatId, from_id: fromId, message_id: replyTo, code, file_ids: photos.map((p) => p.file_id) }); }
+    try { await botDb("hold_put", { ...ref, code, file_ids: files }); }
     catch {
       await botDb("release", { ids: photos.map((p) => p.id) }).catch(() => null);
-      return reply(chatId, `⚠️ ${code}: chưa giữ được ảnh, nhắn lại mã giúp mình nhé.`, replyTo);
+      await say(`⚠️ ${code}: chưa giữ được ảnh, nhắn lại mã giúp mình nhé.`);
+      return null;
     }
     const { released } = await releaseHolds(); // file Excel có thể vừa vào web trong lúc chờ ảnh
-    await reply(chatId, released.includes(code)
-      ? `📥 ${code}: đã nhận ${photos.length} ảnh, đang up lên web.`
-      : `📥 Đã giữ ${photos.length} ảnh cho ${code}. Mã này chưa có trên web, khi nào thả file Excel có mã này vào nhóm thì web tự up, không cần gửi lại ảnh.\nNếu ghi sai mã thì gửi lại ảnh kèm mã đúng.`, replyTo);
+    await say(released.includes(code)
+      ? `📥 ${code}: đã nhận ${files.length} ảnh, đang up lên web.`
+      : `📥 Đã giữ ${files.length} ảnh cho ${code}. Mã này chưa có trên web, khi nào thả file Excel có mã này vào nhóm thì web tự up, không cần gửi lại ảnh.\n${EDIT_TIP}`);
     if (released.length) await kickBatch(origin);
-    return;
+    return code;
   }
-  const r = await uploadPair(code, photos.map((p) => p.file_id));
+  const r = await uploadPair(code, files);
   if (!r.urls.length) {
     await botDb("release", { ids: photos.map((p) => p.id) });
-    return reply(chatId, `⚠️ ${code}: up ảnh không được, gửi lại giúp mình nhé.`, replyTo);
+    await say(`⚠️ ${code}: up ảnh không được, gửi lại giúp mình nhé.`);
+    return null;
   }
-  if (!r.ok) return reply(chatId, `⚠️ ${code}: lưu ảnh lỗi (${r.error}).`, replyTo);
+  if (!r.ok) { await say(`⚠️ ${code}: lưu ảnh lỗi (${r.error}).`); return null; }
   await botDb("hold_drop", { code }).catch(() => null); // bộ ảnh vừa gửi mới hơn bộ đang giữ (nếu có)
+  await say(uploaded(code, r, prod));
+  return code;
+}
+
+/** Tin mã vừa sửa: gỡ ảnh khỏi mã nhầm (trả đôi đó về như trước), gắn sang mã đúng. */
+async function move(ref: Ref, turn: Turn, origin: string, say: Say): Promise<string | null> {
+  const { code } = turn, old = turn.old!;
+  type Moved = { wait?: boolean; files: string[]; old_state: string; ig?: boolean };
+  let m = await botDb<Moved>("code_move", { ...ref, old, code });
+  for (let t = 0; m.wait && t < 25; t++) { await sleep(2000); m = await botDb<Moved>("code_move", { ...ref, old, code }); } // ảnh đang được up ở hàng đợi
+  if (m.wait) { await say(`⚠️ Ảnh đang được up cho ${old}. Chờ khoảng 1 phút rồi sửa lại mã giúp mình.`); return null; }
+  if (!m.files.length) { await say(`⚠️ Không tìm lại được ảnh của tin này. Gửi lại ảnh kèm mã ${code} giúp mình.`); return code; }
+
+  const was = ({
+    restored: `\n↩️ ${old} đã trở lại ảnh cũ.`,
+    emptied: `\n↩️ ${old} đã gỡ ảnh nhầm, đang ẩn chờ ảnh đúng.`,
+    kept: `\nℹ️ Ảnh của ${old} đã được thay sau đó nên mình để nguyên, bạn xem lại giúp.`,
+  } as Record<string, string>)[m.old_state] ?? "";
+  const ig = m.ig ? `\n⚠️ ${old} đã có bài Instagram làm từ ảnh nhầm. Chủ shop kiểm tra trong mục Đăng Instagram.` : "";
+  const head = `🔁 Đã đổi mã ${old} → ${code}.`;
+
+  const prod = await getProduct(code);
+  if (prod) {
+    const r = await uploadPair(code, m.files);
+    if (r.ok) {
+      await botDb("hold_drop", { code }).catch(() => null);
+      await say(`${head}\n${uploaded(code, r, prod)}${prod.images?.length ? `\nℹ️ ${code} trước đó đã có ảnh, giờ dùng bộ ảnh này.` : ""}${was}${ig}`);
+      return code;
+    }
+  }
+  // mã đúng chưa có trên web, hoặc up lỗi → cất ảnh theo mã đúng (đã có trên web thì hàng đợi thử up lại)
+  const { replaced } = await botDb<{ replaced: boolean }>("hold_force", { ...ref, code, file_ids: m.files });
+  const { released } = await releaseHolds();
+  await say(`${head}\n📥 ` + (released.includes(code) ? `${m.files.length} ảnh đang được up lên web.` : `Đang giữ ${m.files.length} ảnh cho ${code}, chờ file Excel có mã này.`)
+    + (replaced ? `\nℹ️ Trước đó đã giữ bộ ảnh khác cho ${code}, giờ dùng bộ ảnh này.` : "") + was + ig);
+  if (released.length) await kickBatch(origin);
+  return code;
+}
+
+function uploaded(code: string, r: PairResult, prod: Product) {
   const ig = !prod.images?.length && (r.shown || prod.status === "available") ? igReady(site()) : "";
   const cut = r.cut ? "\n✂️ Đã tự tách nền ảnh bìa." : "\n✂️ Chưa tách nền được ảnh bìa, web sẽ tự thử lại khi mở trang quản trị.";
-  await reply(chatId,
-    `✅ ${code}: đã up ${r.urls.length} ảnh${r.failed.length ? ` (lỗi ảnh số ${r.failed.join(", ")})` : ""}.` +
-    (photos.length < 6 ? ` ⚠️ Chỉ có ${photos.length} ảnh, thiếu thì gửi lại đủ bộ rồi nhắn lại mã.` : "") +
-    `${r.shown ? " Đôi này đã hiện lên web." : r.hidden ? " Đôi này đang ẩn, bật lại trong trang quản trị." : ""}\n${site()}/vi/giay/${encodeURIComponent(code)}${cut}${ig}`,
-    replyTo);
+  const n = r.urls.length + r.failed.length;
+  return `✅ ${code}: đã up ${r.urls.length} ảnh${r.failed.length ? ` (lỗi ảnh số ${r.failed.join(", ")})` : ""}.` +
+    (n < 6 ? ` ⚠️ Chỉ có ${n} ảnh, thiếu thì gửi lại đủ bộ rồi nhắn lại mã.` : "") +
+    `${r.shown ? " Đôi này đã hiện lên web." : r.hidden ? " Đôi này đang ẩn, bật lại trong trang quản trị." : ""}\n${site()}/vi/giay/${encodeURIComponent(code)}${cut}${ig}`;
 }
 
 // ===== Gửi hàng loạt =====

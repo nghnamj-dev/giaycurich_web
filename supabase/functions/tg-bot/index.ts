@@ -33,6 +33,12 @@ Deno.serve(async (req) => {
     case "hold_put": { const { error } = await sb.rpc("tg_hold_put", { p_chat: b.chat_id, p_from: b.from_id, p_msg: b.message_id, p_code: b.code, p_file_ids: b.file_ids }); return J(error ? { error: error.message } : { ok: true }, error ? 500 : 200); }
     case "hold_release": { const { data, error } = await sb.rpc("tg_hold_release"); return J(error ? { error: error.message } : data, error ? 500 : 200); }
     case "hold_drop": { const { error } = await sb.from("tg_holds").delete().eq("code", b.code); return J({ ok: !error, error: error?.message }); }
+    // ---- Sửa (Edit) tin nhắn mã → chuyển ảnh sang mã đúng ----
+    case "code_edit": { const { data, error } = await sb.rpc("tg_code_edit", { p_chat: b.chat_id, p_from: b.from_id, p_msg: b.message_id, p_code: b.code, p_group: b.media_group_id ?? null }); return J(error ? { error: error.message } : { result: data }, error ? 500 : 200); }
+    case "code_begin": { const { data, error } = await sb.rpc("tg_code_begin", { p_chat: b.chat_id, p_msg: b.message_id }); return J(error ? { error: error.message } : data, error ? 500 : 200); }
+    case "code_end": { const { error } = await sb.rpc("tg_code_end", { p_chat: b.chat_id, p_msg: b.message_id, p_applied: b.applied ?? null }); return J(error ? { error: error.message } : { ok: true }, error ? 500 : 200); }
+    case "code_move": { const { data, error } = await sb.rpc("tg_code_move", { p_chat: b.chat_id, p_msg: b.message_id, p_old: b.old, p_new: b.code }); return J(error ? { error: error.message } : data, error ? 500 : 200); }
+    case "hold_force": { const { data, error } = await sb.rpc("tg_hold_force", { p_chat: b.chat_id, p_from: b.from_id, p_msg: b.message_id, p_code: b.code, p_file_ids: b.file_ids }); return J(error ? { error: error.message } : { replaced: data }, error ? 500 : 200); }
     case "bank_tx": { // 1 giao dịch SePay (đã kiểm chữ ký ở Vercel) → khớp mã đơn DHxxxx, đủ tiền thì đơn thành "đã trả"
       const { data, error } = await sb.rpc("apply_bank_tx", { p: b.tx });
       return J(error ? { error: error.message } : data, error ? 500 : 200);
@@ -89,6 +95,7 @@ Deno.serve(async (req) => {
       return J({ url: sb.storage.from("products").getPublicUrl(path).data.publicUrl });
     }
     case "finish": { // gắn ảnh vào giày (thay ảnh cũ), giày đang ẩn chờ ảnh thì hiện lên
+      if (b.file_ids) { const { data, error } = await sb.rpc("tg_finish", { p_code: b.code, p_urls: b.urls, p_file_ids: b.file_ids }); return J(error ? { error: error.message } : data, error ? 500 : 200); }
       const { data: p } = await sb.from("products").select("status, images").eq("code", b.code).maybeSingle();
       if (!p) return J({ error: "no_product" }, 404);
       const show = p.status === "hidden" && (!p.images || p.images.length === 0);

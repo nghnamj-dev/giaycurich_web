@@ -22,6 +22,21 @@ export async function downloadFile(fileId: string): Promise<Buffer> {
   return Buffer.from(await res.arrayBuffer());
 }
 
+/** Các loại tin Telegram gửi về web: tin mới + tin vừa được sửa (để đổi mã nhầm). */
+export const UPDATES = ["message", "edited_message"];
+let checked = false;
+/** Bot kết nối từ trước chỉ nhận tin mới → tự đăng ký thêm tin đã sửa, khỏi phải bấm "Kết nối lại". Mỗi máy chủ kiểm tra 1 lần. */
+export async function ensureUpdates() {
+  if (checked) return;
+  checked = true;
+  try {
+    const info = await tg<{ url: string; allowed_updates?: string[] }>("getWebhookInfo");
+    if (info.url && info.allowed_updates && !UPDATES.every((u) => info.allowed_updates!.includes(u))) {
+      await tg("setWebhook", { url: info.url, secret_token: webhookSecret(), allowed_updates: UPDATES, drop_pending_updates: false });
+    }
+  } catch (e) { checked = false; console.error("[telegram] đăng ký tin sửa lỗi", (e as Error).message); }
+}
+
 /** Đôi vừa có ảnh lần đầu là có sẵn bài trong /admin → Đăng Instagram → Chờ duyệt. */
 export const igReady = (site: string) => `\n📸 Bài Instagram có khung đã sẵn, chờ chủ shop duyệt: ${site}/admin?muc=instagram`;
 
