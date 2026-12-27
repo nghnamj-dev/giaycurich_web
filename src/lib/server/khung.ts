@@ -7,7 +7,7 @@ import { frameName } from "@/lib/frame-name";
 
 export type KhungRow = { code: string; name: string; brand: string; size_eu: number; length_cm: number; price: number; photo: string; frames: Record<string, unknown> | null };
 
-const goc = (...p: string[]) => path.join(process.cwd(), ...p);
+const goc = (...p: string[]) => path.join(/* turbopackIgnore: true */ process.cwd(), ...p);
 const FILES: [string, string][] = [
   ["bitter-800.ttf", "Khung Bitter"], ["bitter-800-nghieng.ttf", "Khung Bitter Italic"], ["kode-mono.woff2", "Khung Kode Mono"],
   ["nova-mono.ttf", "Khung Nova Mono"], ["share-tech-mono.ttf", "Khung Share Tech Mono"], ["orbitron.ttf", "Khung Orbitron"],
