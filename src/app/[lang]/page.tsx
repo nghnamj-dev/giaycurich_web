@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { getDict, hasLocale } from "@/lib/i18n";
-import { getNewArrivals } from "@/lib/data";
+import { getHomeNewArrivals } from "@/lib/data";
 import { ProductCard } from "@/components/ProductCard";
 import { Title } from "@/components/Title";
 import { SizeGuide } from "@/components/SizeGuide";
@@ -13,7 +13,7 @@ export default async function Home({ params }: PageProps<"/[lang]">) {
   const { lang } = await params;
   if (!hasLocale(lang)) notFound();
   const t = getDict(lang);
-  const fresh = await getNewArrivals();
+  const fresh = await getHomeNewArrivals();
   const size = getPage("chon-size");
 
   return (

@@ -61,6 +61,17 @@ export async function getNewArrivals(): Promise<Product[]> {
     .sort((a, b) => a.sizeEU - b.sizeEU);
 }
 
+/** Trang chủ luôn có mục "Hàng mới về": nếu 7 ngày qua chưa lên đôi nào thì lấy các đôi còn hàng lên kệ gần nhất. */
+export async function getHomeNewArrivals(limit = 8): Promise<Product[]> {
+  const fresh = await getNewArrivals();
+  if (fresh.length) return fresh;
+  const list = await getProducts();
+  return list
+    .filter((p) => p.status !== "sold")
+    .sort((a, b) => (b.publishedAt ?? "").localeCompare(a.publishedAt ?? ""))
+    .slice(0, limit);
+}
+
 export async function getJapanItems() {
   return sampleJapan;
 }
