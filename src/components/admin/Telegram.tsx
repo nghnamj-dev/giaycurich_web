@@ -73,6 +73,7 @@ export function Telegram() {
           <li>Nhắn <b>mã hàng KiotViet</b> ngay sau đó, vd. <code>HH000026</code> (hoặc ghi mã ở chú thích ảnh).</li>
           <li>Bot trả lời ✅ kèm link khi ảnh đã lên web. Gửi lại ảnh + mã = thay ảnh cũ.</li>
           <li>Gửi ảnh trước hay file Excel trước đều được. Mã chưa có trên web thì bot giữ ảnh, có file là tự up.</li>
+          <li>Nhắn nhầm mã: bấm giữ tin nhắn có mã, chọn <b>Sửa (Edit)</b> thành mã đúng. Bot tự chuyển ảnh, đôi bị nhầm trở lại như trước.</li>
         </ol>
       </div>
 
