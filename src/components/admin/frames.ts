@@ -55,14 +55,21 @@ export const drawFrame = (cv: HTMLCanvasElement, fr: FrameDef, art: HTMLImageEle
 
 const toBlob = (cv: HTMLCanvasElement, type: string, q: number) => new Promise<Blob | null>((r) => cv.toBlob(r, type, q));
 
-/** Ghép khung rồi lưu vào kho ảnh của đôi đó. Trả về đường dẫn trong kho ("HH2480/ig-….jpg"). */
-export async function saveFramed(code: string, fr: FrameDef, photoUrl: string, t: FrameText, adj: Pick<FramePick, "pos" | "zoom">): Promise<string> {
+/** Ghép khung, trả về ảnh JPEG đúng cỡ khung. */
+export async function framedJpeg(fr: FrameDef, photoUrl: string, t: FrameText, adj: Pick<FramePick, "pos" | "zoom">): Promise<Blob> {
   const [art, photo] = await Promise.all([prepare(fr, t), loadPhoto(photoUrl)]);
   const cv = document.createElement("canvas");
   drawFrame(cv, fr, art, photo, t, adj);
   photo.close();
   const blob = await toBlob(cv, "image/jpeg", 0.95);
+  cv.width = cv.height = 0; // Safari trên iPhone chỉ trả bộ nhớ khi thu canvas về 0
   if (!blob) throw new Error("Máy này không xuất được ảnh có khung");
+  return blob;
+}
+
+/** Ghép khung rồi lưu vào kho ảnh của đôi đó. Trả về đường dẫn trong kho ("HH2480/ig-….jpg"). */
+export async function saveFramed(code: string, fr: FrameDef, photoUrl: string, t: FrameText, adj: Pick<FramePick, "pos" | "zoom">): Promise<string> {
+  const blob = await framedJpeg(fr, photoUrl, t, adj);
   const path = `${code}/ig-${Date.now().toString(36)}.jpg`;
   const { error } = await sb().storage.from("products").upload(path, blob, { contentType: "image/jpeg", cacheControl: "31536000", upsert: false });
   if (error) throw error;
