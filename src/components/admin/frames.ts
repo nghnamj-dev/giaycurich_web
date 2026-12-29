@@ -5,7 +5,7 @@
  */
 import { Bitter, Kode_Mono, Nova_Mono, Orbitron, Share_Tech_Mono } from "next/font/google";
 import { sb, publicImageUrl } from "@/lib/sb-browser";
-import { drawFrame as drawOn, readFrame, textOf, type Field, type FrameDef, type FramePick, type FrameText, type Pic, type Slot } from "@/lib/frame-draw";
+import { BUILTIN, drawFrame as drawOn, readFrame, textOf, type Field, type FrameDef, type FramePick, type FrameText, type Pic, type Slot } from "@/lib/frame-draw";
 
 export { BUILTIN, DEFAULT_POS, SLOT_NAME, readFrame, slotForSize, type FrameDef, type FramePick, type Frames, type FrameText, type Slot } from "@/lib/frame-draw";
 
@@ -107,7 +107,7 @@ function findWindow(im: HTMLImageElement): FrameDef["win"] | null {
 
 /**
  * Đọc file chủ shop chọn: "file khung" .json xuất từ app ghép khung (đủ vị trí chữ), hoặc ảnh PNG/WebP nền trong suốt
- * (giữ vị trí chữ của khung đang dùng, co theo cỡ ảnh mới).
+ * (vị trí chữ theo bố cục chung của khung hồng gốc, co theo cỡ ảnh mới).
  */
 export async function readFrameFile(file: File, current: FrameDef): Promise<FrameDef> {
   if (/\.json$/i.test(file.name) || file.type === "application/json") {
@@ -120,10 +120,16 @@ export async function readFrameFile(file: File, current: FrameDef): Promise<Fram
   const im = await loadArt(src);
   const win = findWindow(im);
   if (!win) throw new Error("Ảnh này không có vùng trong suốt để đặt ảnh giày. Hãy xuất lại PNG, chỗ đặt giày để trống.");
-  const W = im.naturalWidth, H = im.naturalHeight, kx = W / current.W, ky = H / current.H;
+  // Vị trí chữ lấy theo một bố cục chung (khung hồng gốc), co theo cỡ ảnh mới, để khung PNG thiết kế một lần
+  // dùng được cho cả 2 ô nam/nữ mà chữ nằm cùng chỗ. Màu chữ, viền chữ, phông vẫn giữ theo khung đang dùng của ô đó.
+  const ref = BUILTIN.nu, W = im.naturalWidth, H = im.naturalHeight, kx = W / ref.W, ky = H / ref.H;
+  const look = (i: number) => {
+    const c = current.fields.length === ref.fields.length ? current.fields[i] : undefined;
+    return c ? { color: c.color, stroke: c.stroke, font: c.font, weight: c.weight } : {};
+  };
   return {
     name: file.name.replace(/\.\w+$/, "").slice(0, 40), src, W, H, win, bg: current.bg,
-    fields: current.fields.map((f) => ({ ...f, x: f.x * kx, y: f.y * ky, size: f.size * kx, maxW: f.maxW * kx, sw: f.sw * kx })),
+    fields: ref.fields.map((f, i) => ({ ...f, ...look(i), x: f.x * kx, y: f.y * ky, size: f.size * kx, maxW: f.maxW * kx, sw: f.sw * kx })),
   };
 }
 
