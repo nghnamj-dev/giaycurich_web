@@ -61,7 +61,7 @@ export function IgFrames({ frames, custom, canEdit, photo, onChange }: {
       </div>
       {msg && <p className="adm-msg">{msg}</p>}
       <p className="adm-note">{canEdit
-        ? <>Chọn <b>file khung</b> (.json) lấy từ nút &quot;Xuất file khung&quot; trong app ghép khung, chữ sẽ nằm đúng chỗ bạn đã đặt. Hoặc chọn ảnh PNG có chỗ đặt giày trong suốt, chữ đặt theo cùng một bố cục cho cả khung nam và nữ. Xem thử ở trên rồi mới bấm lưu.</>
+        ? <>Chọn <b>file khung</b> (.json) lấy từ nút &quot;Xuất file khung&quot; trong app ghép khung, chữ sẽ nằm đúng chỗ bạn đã đặt. Hoặc chọn ảnh PNG có chỗ đặt giày trong suốt, chữ đặt theo bố cục chuẩn của khung xanh gốc (nên làm khung đúng khổ 1284 × 1712) cho cả khung nam và nữ. Xem thử ở trên rồi mới bấm lưu.</>
         : "Chỉ chủ shop đổi được khung."}</p>
     </details>
   );
