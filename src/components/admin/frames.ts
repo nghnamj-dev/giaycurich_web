@@ -107,7 +107,7 @@ function findWindow(im: HTMLImageElement): FrameDef["win"] | null {
 
 /**
  * Đọc file chủ shop chọn: "file khung" .json xuất từ app ghép khung (đủ vị trí chữ), hoặc ảnh PNG/WebP nền trong suốt
- * (vị trí chữ theo bố cục chung của khung hồng gốc, co theo cỡ ảnh mới).
+ * (vị trí chữ theo bố cục chuẩn của khung xanh gốc, co theo cỡ ảnh mới).
  */
 export async function readFrameFile(file: File, current: FrameDef): Promise<FrameDef> {
   if (/\.json$/i.test(file.name) || file.type === "application/json") {
@@ -120,9 +120,9 @@ export async function readFrameFile(file: File, current: FrameDef): Promise<Fram
   const im = await loadArt(src);
   const win = findWindow(im);
   if (!win) throw new Error("Ảnh này không có vùng trong suốt để đặt ảnh giày. Hãy xuất lại PNG, chỗ đặt giày để trống.");
-  // Vị trí chữ lấy theo một bố cục chung (khung hồng gốc), co theo cỡ ảnh mới, để khung PNG thiết kế một lần
-  // dùng được cho cả 2 ô nam/nữ mà chữ nằm cùng chỗ. Màu chữ, viền chữ, phông vẫn giữ theo khung đang dùng của ô đó.
-  const ref = BUILTIN.nu, W = im.naturalWidth, H = im.naturalHeight, kx = W / ref.W, ky = H / ref.H;
+  // Vị trí chữ lấy theo bố cục chuẩn của shop: khung xanh gốc (1284 x 1712, chủ shop chốt 30/12/2026), co theo cỡ ảnh mới.
+  // Khung PNG thiết kế đúng khổ đó thì chữ nằm đúng chỗ ở cả 2 ô nam/nữ. Màu chữ, viền chữ, phông vẫn giữ theo khung đang dùng của ô đó.
+  const ref = BUILTIN.nam, W = im.naturalWidth, H = im.naturalHeight, kx = W / ref.W, ky = H / ref.H;
   const look = (i: number) => {
     const c = current.fields.length === ref.fields.length ? current.fields[i] : undefined;
     return c ? { color: c.color, stroke: c.stroke, font: c.font, weight: c.weight } : {};
