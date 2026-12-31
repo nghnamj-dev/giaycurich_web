@@ -74,7 +74,8 @@ export async function POST(req: Request) {
   const chat = await botDb<{ approved: boolean }>("chat", { chat_id: chatId, title });
 
   if (!chat.approved) {
-    if (m.text) after(() => reply(chatId, `Nhóm "${title}" chưa được phép up ảnh lên web.\nChủ shop vào trang quản trị → mục Telegram → bấm "Cho phép" cho nhóm này.`, m.message_id));
+    if (m.text && m.chat.type === "private") after(() => reply(chatId, `Đã kết nối với bot.\nMuốn nhận tin giày cọc đến hạn tại đây: chủ shop vào trang quản trị → Telegram, tìm "${title}" và tick "Nhận báo giày cọc".`, m.message_id));
+    else if (m.text) after(() => reply(chatId, `Nhóm "${title}" chưa được phép up ảnh lên web.\nChủ shop vào trang quản trị → mục Telegram → bấm "Cho phép" cho nhóm này.`, m.message_id));
     return Response.json({ ok: true });
   }
 

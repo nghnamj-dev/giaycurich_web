@@ -8,7 +8,7 @@ export type Gender = "nam" | "nu" | "unisex";
  * Trạng thái một đôi giày 2hand:
  * - available: đang bán
  * - locked:    có khách đang thanh toán (khóa 5 phút) hoặc chờ shop xác nhận tiền
- * - held:      khách đã cọc giữ giày (tối đa 15 ngày)
+ * - held:      khách đã cọc giữ giày (cọc trên web tối đa 15 ngày, cọc tại tiệm tối đa 1 tháng)
  * - sold:      đã bán (hiện "Sold out", tự ẩn sau 14 ngày)
  */
 export type ProductStatus = "available" | "locked" | "held" | "sold";

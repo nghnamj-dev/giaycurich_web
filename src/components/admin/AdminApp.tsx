@@ -17,10 +17,11 @@ import { Telegram } from "./Telegram";
 import { Notify } from "./Notify";
 import { Instagram } from "./Instagram";
 import { SendPhotos } from "./SendPhotos";
+import { Deposits } from "./Deposits";
 import { InstallApp } from "./InstallApp";
 
 export type Role = "owner" | "staff";
-type Tab = "orders" | "products" | "send" | "instagram" | "staff" | "telegram" | "notify";
+type Tab = "orders" | "products" | "send" | "deposits" | "instagram" | "staff" | "telegram" | "notify";
 type Item = { id: Tab; label: string; ownerOnly?: boolean };
 
 /** Mục dùng hằng ngày: luôn nằm ngoài. */
@@ -31,6 +32,7 @@ const DAILY: Item[] = [
 ];
 /** Mục ít dùng: nằm trong nút "Thêm". */
 const MORE: Item[] = [
+  { id: "deposits", label: "Giày cọc" },
   { id: "instagram", label: "Đăng Instagram" },
   { id: "staff", label: "Nhân viên", ownerOnly: true },
   { id: "telegram", label: "Telegram", ownerOnly: true },
@@ -38,7 +40,7 @@ const MORE: Item[] = [
 ];
 
 /** Mục mở được bằng link (mục nào nhân viên cũng xem được). */
-const LINKABLE: Tab[] = ["orders", "products", "send", "instagram"];
+const LINKABLE: Tab[] = ["orders", "products", "send", "deposits", "instagram"];
 
 export function AdminApp() {
   const [session, setSession] = useState<Session | null>(null);
@@ -99,6 +101,7 @@ export function AdminApp() {
         ) : tab === "orders" ? <>{role === "owner" && <SoldReview tick={soldTick} />}<Orders role={role} onStatus={() => setSoldTick((n) => n + 1)} /></>
           : tab === "products" ? <Products role={role} />
           : tab === "send" ? <SendPhotos />
+          : tab === "deposits" ? <Deposits role={role} />
           : tab === "instagram" ? <Instagram role={role} />
           : tab === "staff" ? <Staff /> : tab === "notify" ? <Notify /> : <Telegram />}
       </main>

@@ -56,6 +56,9 @@ function stockLine(i: SetItem, sold: boolean): string {
     case "sold": return `✅ ${shoe}: đã chuyển sang ĐÃ BÁN trên web.` + (i.order_no ? `\n${pendingWarn(i.code, i.order_no)}` : "");
     case "open": return `✅ ${shoe}: đã MỞ BÁN LẠI trên web. Nhớ sửa tồn kho bên KiotViet về 1.` + (i.ig_sold ? "\n📷 Bài Instagram của đôi này đang ghi SOLD, nhớ gỡ chữ đó." : "");
     case "no_photo": return `✅ ${shoe}: đã bỏ "đã bán". Đôi này chưa có ảnh nên vẫn ẩn, gửi ảnh kèm mã là lên web.`;
+    case "deposit": return sold
+      ? `✋ ${shoe} đang có khách cọc. Chưa đổi gì.\nKhách đó tới lấy: vào trang quản trị → Giày cọc, bấm "Khách đã lấy".\nBán cho người khác: bấm "Khách bỏ cọc" trước, rồi nhắn lại.`
+      : `✋ ${shoe} đang có khách cọc. Chưa đổi gì.\nKhách bỏ thì vào trang quản trị → Giày cọc, bấm "Khách bỏ cọc", web tự mở bán lại.`;
     case "order_holding": return sold
       ? `✋ ${shoe} đang giữ cho khách web, đơn ${i.order_no}. Chưa đổi gì.\nKhách đó tới lấy: vào Đơn hàng, đổi đơn sang "Hoàn tất".\nBán cho người khác: hủy đơn ${i.order_no} trước, rồi nhắn lại.`
       : `✋ ${shoe} đang giữ cho khách web, đơn ${i.order_no}. Chưa đổi gì.\nKhách bỏ thì vào Đơn hàng, đổi đơn sang "Hủy", web tự mở bán lại.`;
@@ -76,7 +79,7 @@ type Pair = { code: string; name: string; size: number; order_no?: string | null
 type Report = {
   ok: boolean; error?: string; n?: number;
   added: (Pair & { price: number })[]; sold: Pair[]; changed: { code: string; what: string[] }[];
-  differ: { code: string; order_no: string | null }[]; holding: { code: string; order_no: string }[]; bad: string[]; older: string[];
+  differ: { code: string; order_no: string | null }[]; holding: { code: string; order_no: string | null }[]; bad: string[]; older: string[];
 };
 
 export async function importFile(chatId: number, doc: Doc, msgId: number, origin: string) {
@@ -130,7 +133,7 @@ export function importReport(r: Report, total: number, hasStock: boolean, why: M
     ...section(`✏️ Cập nhật ${r.changed.length} đôi:`, r.changed.map((c) => `${c.code}: ${c.what.map(price).join(", ")}`)),
     ...section(`⚠️ ${r.differ.length} đôi web đã bán nhưng KiotViet vẫn còn hàng (mình giữ nguyên "đã bán"):`,
       r.differ.map((d) => d.order_no ? `${d.code}: đơn web ${d.order_no}, cần lên đơn trong KiotViet` : `${d.code}: chưa lên hóa đơn KiotViet, hoặc khách trả hàng thì nhắn "mở lại ${d.code}"`)),
-    ...section(`🤝 ${r.holding.length} đôi đang giữ cho khách web (giữ nguyên):`, r.holding.map((h) => `${h.code}: đơn ${h.order_no}`)),
+    ...section(`🤝 ${r.holding.length} đôi đang giữ cho khách (giữ nguyên):`, r.holding.map((h) => h.order_no ? `${h.code}: đơn ${h.order_no}` : `${h.code}: đang cọc, khách lấy rồi thì vào Giày cọc bấm "Khách đã lấy"`)),
     ...section(`❗ ${r.bad.length} đôi ghi sai tên, size hoặc giá trong KiotViet (chưa cập nhật tên, giá):`, r.bad.map((c) => why.get(c) ?? c)),
     ...rowNotes(noCode),
   ];
