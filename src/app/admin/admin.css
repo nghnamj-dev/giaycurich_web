@@ -286,3 +286,10 @@
 .adm-igc .adm-send__go { bottom: -20px; padding-bottom: calc(18px + env(safe-area-inset-bottom)); border-radius: 0 0 10px 10px; }
 .adm-igc .adm-send__go small { display: block; margin: 10px 0 0; }
 @media (max-width: 759px) { .adm-ig-go .adm-btn { flex-basis: calc(50% - 6px); } }
+
+/* Giày cọc */
+.adm-dep { width: min(520px, 100%); }
+.adm-dep__shoe { display: flex; align-items: center; gap: 12px; font-size: 14px; }
+.adm-dep__shoe img { flex: none; width: 72px; height: 72px; object-fit: cover; border-radius: 10px; }
+.adm-dep-chat { display: flex; align-items: center; gap: 10px; min-height: 40px; font-weight: 700; cursor: pointer; }
+.adm .adm-dep-chat input { flex: none; width: 20px; height: 20px; }

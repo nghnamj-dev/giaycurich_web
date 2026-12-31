@@ -7,7 +7,7 @@ import { useEffect, useState } from "react";
 import QRCode from "qrcode";
 import type { Product } from "@/lib/types";
 import type { Dict } from "@/lib/i18n";
-import { vnd } from "@/lib/format";
+import { plusMonth, vnd } from "@/lib/format";
 import { site, zaloUrl } from "@/config/site";
 import { payment } from "@/config/payment";
 import { provinces } from "@/data/provinces";
@@ -21,10 +21,10 @@ type Delivery = "ship" | "pickup" | "sameday";
 type Pay = "deposit" | "full";
 type Form = { name: string; phone: string; delivery: Delivery; province: string; ward: string; street: string; note: string; pay: Pay; pickupDate: string };
 
-/** yyyy-mm-dd theo giờ máy khách, cộng thêm n ngày */
-const isoDay = (n = 0) => { const d = new Date(Date.now() + n * 86400000); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`; };
+/** Hôm nay, yyyy-mm-dd theo giờ máy khách */
+const isoDay = () => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`; };
 const viDate = (iso: string) => iso.split("-").reverse().join("/");
-const HOLD_DAYS = 15;
+const lastPickup = () => plusMonth(isoDay()); // giữ giày tối đa 1 tháng, giống hàm place_order
 
 export function Checkout({ p, t, onClose }: { p: Product; t: Dict; onClose: () => void }) {
   const c = t.checkout;
@@ -84,7 +84,7 @@ export function Checkout({ p, t, onClose }: { p: Product; t: Dict; onClose: () =
     if (f.name.trim().length < 2) return c.errName;
     if (!/^0\d{9}$/.test(f.phone.replace(/[\s.]/g, ""))) return c.errPhone;
     if (needAddr && (!f.ward.trim() || !f.street.trim())) return c.errAddr;
-    if (f.delivery === "pickup" && (!f.pickupDate || f.pickupDate < isoDay() || f.pickupDate > isoDay(HOLD_DAYS))) return c.errDate;
+    if (f.delivery === "pickup" && (!f.pickupDate || f.pickupDate < isoDay() || f.pickupDate > lastPickup())) return c.errDate;
     return "";
   }
 
@@ -165,7 +165,7 @@ export function Checkout({ p, t, onClose }: { p: Product; t: Dict; onClose: () =
 
             {f.delivery === "pickup" && (
               <label className="fld"><span>{c.pickupDate}</span>
-                <input type="date" value={f.pickupDate} min={isoDay()} max={isoDay(HOLD_DAYS)} onChange={(e) => set("pickupDate", e.target.value)} />
+                <input type="date" value={f.pickupDate} min={isoDay()} max={lastPickup()} onChange={(e) => set("pickupDate", e.target.value)} />
                 <small className="fld__note">{c.pickupDateNote}</small>
               </label>
             )}

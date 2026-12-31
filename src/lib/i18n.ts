@@ -23,7 +23,7 @@ const vi = {
     "100% chính hãng",
     "Hàng mới mỗi tuần",
     "Ship đồng giá 25k toàn quốc",
-    "Cọc 100k giữ giày đến 15 ngày",
+    "Cọc 100k giữ giày đến 1 tháng",
   ],
   hero: {
     eyebrow: "Giày 2hand chính hãng · Sài Gòn",
@@ -96,7 +96,7 @@ const vi = {
       ],
       [
         "Đặt hàng, chuyển khoản",
-        "Cọc 100k hoặc thanh toán toàn bộ bằng mã QR. Muốn giữ giày thì giữ được tối đa 15 ngày.",
+        "Cọc 100k hoặc thanh toán toàn bộ bằng mã QR. Muốn giữ giày thì giữ được tối đa 1 tháng.",
       ],
       [
         "Nhận giày",
@@ -166,7 +166,7 @@ const vi = {
     errSold: "Tiếc quá, đôi này vừa được đặt hoặc đã bán. Bạn xem đôi khác nhé!",
     errMany: "Số điện thoại này đã tạo nhiều đơn chưa thanh toán. Bạn nhắn Zalo để shop hỗ trợ nhé.",
     errServer: "Chưa tạo được đơn, bạn thử lại hoặc nhắn Zalo cho shop nhé.",
-    pickupDate: "Ngày dự kiến ghé shop lấy", pickupDateNote: "Shop giữ giày cho bạn tối đa 15 ngày", errDate: "Chọn ngày ghé lấy trong vòng 15 ngày tới nhé",
+    pickupDate: "Ngày dự kiến ghé shop lấy", pickupDateNote: "Shop giữ giày cho bạn tối đa 1 tháng", errDate: "Chọn ngày ghé lấy trong vòng 1 tháng tới nhé",
     samedayPay: "Giao trong ngày cần thanh toán đủ tiền giày. Phí ship shop sẽ báo qua Zalo sau khi bạn thanh toán.",
     zaloBtn: "Nhắn Zalo shop", zaloSub: "0764586791 · Giày Cũ Rích", zaloHint: "Liên hệ qua Zalo để shop hỗ trợ nhanh nhất",
     errName: "Nhập họ tên nhé", errPhone: "Số điện thoại gồm 10 số, bắt đầu bằng 0", errAddr: "Điền đủ địa chỉ giao hàng nhé",
@@ -253,7 +253,7 @@ const en: Dict = {
     "100% authentic",
     "New drops every week",
     "25k flat shipping nationwide",
-    "Hold a pair for up to 15 days with a 100k deposit",
+    "Hold a pair for up to 1 month with a 100k deposit",
   ],
   hero: {
     eyebrow: "Authentic pre-loved shoes · Saigon",
@@ -321,7 +321,7 @@ const en: Dict = {
       ],
       [
         "Order & transfer",
-        "Pay a 100k deposit or the full amount by QR. You can also hold a pair for up to 15 days.",
+        "Pay a 100k deposit or the full amount by QR. You can also hold a pair for up to 1 month.",
       ],
       [
         "Get your shoes",
@@ -391,7 +391,7 @@ const en: Dict = {
     errSold: "Sorry, this pair was just ordered or sold. Have a look at the others!",
     errMany: "This phone number has several unpaid orders. Please message us on Zalo.",
     errServer: "Couldn't create the order. Please try again or message us on Zalo.",
-    pickupDate: "When will you pick it up?", pickupDateNote: "We hold the pair for up to 15 days", errDate: "Please pick a date within the next 15 days",
+    pickupDate: "When will you pick it up?", pickupDateNote: "We hold the pair for up to 1 month", errDate: "Please pick a date within the next month",
     samedayPay: "Same-day delivery requires paying the full shoe price. We'll message you the delivery fee on Zalo after payment.",
     zaloBtn: "Message us on Zalo", zaloSub: "0764586791 · Giày Cũ Rích", zaloHint: "Message us on Zalo for the fastest help",
     errName: "Please enter your name", errPhone: "Phone number has 10 digits starting with 0", errAddr: "Please fill in the delivery address",

@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { sb } from "@/lib/sb-browser";
 
-type Chat = { chat_id: number; title: string | null; approved: boolean; last_seen: string };
+type Chat = { chat_id: number; title: string | null; approved: boolean; deposit_notify?: boolean; last_seen: string };
 type Status = { missing?: string[]; bot?: string; connected?: boolean; url?: string; lastError?: string | null; error?: string };
 
 async function call(method: "GET" | "POST") {
@@ -27,6 +27,15 @@ export function Telegram() {
 
   async function connect() { setBusy(true); setSt(await call("POST")); setBusy(false); load(); }
   async function approve(c: Chat, approved: boolean) { await sb().from("tg_chats").update({ approved }).eq("chat_id", c.chat_id); load(); }
+  async function notify(c: Chat, deposit_notify: boolean) { await sb().from("tg_chats").update({ deposit_notify }).eq("chat_id", c.chat_id); load(); }
+  const [test, setTest] = useState("");
+  async function sendTest() {
+    setTest("Đang gửi…");
+    const { data } = await sb().auth.getSession();
+    const r = await fetch("/api/telegram/coc", { method: "POST", headers: { Authorization: `Bearer ${data.session?.access_token ?? ""}` } })
+      .then((x) => x.json() as Promise<{ sent?: number; error?: string }>).catch((e) => ({ error: String(e) }) as { sent?: number; error?: string });
+    setTest(r.sent ? `✅ Đã gửi tin thử tới ${r.sent} nơi. Mở Telegram xem.` : `Chưa gửi được: ${r.error ?? "không có nơi nào nhận"}`);
+  }
   async function remove(c: Chat) { if (confirm(`Xóa "${c.title}" khỏi danh sách?`)) { await sb().from("tg_chats").delete().eq("chat_id", c.chat_id); load(); } }
 
   return (
@@ -64,6 +73,16 @@ export function Telegram() {
             ))}
           </tbody></table>
         )}
+      </div>
+
+      <div className="adm-card">
+        <b>Báo giày cọc đến hạn</b>
+        <p className="adm-note">Mỗi sáng khoảng 9 đến 10 giờ, có đôi cọc tới hạn thì bot nhắn tin. Muốn nhận riêng: mở {st?.bot ? <a href={`https://t.me/${st.bot}`} target="_blank" rel="noopener">@{st.bot}</a> : "bot"} trong Telegram, bấm <b>Start</b>, bấm Tải lại ở trang này, rồi tick tên bạn. Không tick ai thì bot nhắn vào nhóm đã được phép.</p>
+        {chats.map((c) => (
+          <label key={c.chat_id} className="adm-dep-chat"><input type="checkbox" checked={!!c.deposit_notify} onChange={(e) => notify(c, e.target.checked)} /> {c.title}</label>
+        ))}
+        <button className="adm-btn adm-btn--ghost" onClick={sendTest}>Gửi tin thử</button>
+        {test && <p className="adm-msg">{test}</p>}
       </div>
 
       <div className="adm-card">
