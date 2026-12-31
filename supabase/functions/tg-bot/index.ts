@@ -35,7 +35,7 @@ Deno.serve(async (req) => {
     case "hold_drop": { const { error } = await sb.from("tg_holds").delete().eq("code", b.code); return J({ ok: !error, error: error?.message }); }
     // ---- Giày cọc đến hạn (mục Giày cọc trong /admin) ----
     case "deposits_due": { const { data, error } = await sb.rpc("deposits_due"); return J(error ? { error: error.message } : data, error ? 500 : 200); }
-    case "deposit": { const { data, error } = await sb.rpc("tg_deposit", { p_act: b.act, p_code: b.code, p_customer: b.customer ?? null, p_phone: b.phone ?? null, p_amount: b.amount ?? null, p_due: b.due ?? null, p_note: b.note ?? null }); return J(error ? { error: error.message } : data, error ? 500 : 200); }
+    case "deposit": { const { data, error } = await sb.rpc("tg_deposit", { p_act: b.act, p_code: b.code, p_customer: b.customer ?? null, p_phone: b.phone ?? null, p_amount: b.amount ?? null, p_due: b.due ?? null, p_note: b.note ?? null, p_shoe: b.shoe ?? null }); return J(error ? { error: error.message } : data, error ? 500 : 200); }
     case "deposits_notified": { const { error } = await sb.rpc("deposits_notified", { p_deposits: b.deposits, p_orders: b.orders }); return J(error ? { error: error.message } : { ok: true }, error ? 500 : 200); }
     // ---- File Excel → KiotViet: web cất file, app GCR trên máy tiệm lấy về nhập ----
     case "kvq_put": { const { data, error } = await sb.rpc("kvq_put", { p_chat: b.chat_id, p_msg: b.message_id, p_name: b.file_name, p_content: b.content, p_codes: b.codes }); return J(error ? { error: error.message } : data, error ? 500 : 200); }
