@@ -30,7 +30,7 @@ const ERR: [string, string][] = [
   ["deposit_web_order", "Đôi này đang giữ cho một đơn trên web, đã có sẵn trong danh sách."],
   ["deposit_locked", "Có khách web đang chuyển khoản đôi này. Chờ 5 phút rồi thử lại."],
   ["deposits_one_active", "Đôi này đang có khách cọc rồi."],
-  ["deposits_max_1_month", "Hạn giữ phải trong vòng 1 tháng kể từ ngày cọc."],
+  ["deposits_max_1_month", "Ngày lấy phải trong vòng 1 tháng kể từ ngày cọc."],
   ["deposit_closed", "Phiếu này đã xử lý rồi. Bấm Tải lại để xem."],
 ];
 const explain = (m: string) => ERR.find(([k]) => m.includes(k))?.[1] ?? `Chưa lưu được: ${m}`;
@@ -106,7 +106,7 @@ export function Deposits({ role }: { role: Role }) {
         <input className="adm-search" placeholder="Tìm mã giày, tên khách, SĐT…" value={q} onChange={(e) => setQ(e.target.value)} />
         <button className="adm-btn" onClick={() => setForm("new")} disabled={!ready}>+ Ghi cọc</button>
       </div>
-      <p className="adm-note">Giữ tối đa 1 tháng. Đến hạn, bot Telegram nhắn vào buổi sáng. Đơn đang giữ giày trên web cũng nằm ở đây.</p>
+      <p className="adm-note">Giữ tối đa 1 tháng. Tới ngày lấy, bot Telegram nhắn vào buổi sáng. Đơn đang giữ giày trên web cũng nằm ở đây.</p>
       <div className="adm-chips">
         {([["active", `Đang cọc (${active.length})`], ["due", `Đến hạn (${items.filter(isDue).length})`], ["closed", "Đã xong"]] as [View, string][]).map(([k, l]) => (
           <button key={k} className={view === k ? "is-on" : ""} onClick={() => setView(k)}>{l}</button>
@@ -135,7 +135,8 @@ export function Deposits({ role }: { role: Role }) {
                   <dt>Giày</dt><dd>{i.name}{i.size ? ` · EU ${fmtSize(i.size)}` : ""}</dd>
                   <dt>Khách</dt><dd>{i.customer}{i.phone && <> · <a href={`tel:${i.phone}`}>{i.phone}</a> · <a href={`https://zalo.me/${i.phone.replace(/\D/g, "")}`} target="_blank" rel="noopener">Zalo</a></>}</dd>
                   <dt>Tiền</dt><dd>Đã trả <b>{vnd(i.amount)}</b>{i.rest && i.rest > 0 ? ` · còn thu ${vnd(i.rest)}` : ""}</dd>
-                  <dt>Ngày</dt><dd>Cọc {d(i.since)} · hạn <b>{d(i.due)}</b></dd>
+                  <dt>Cọc</dt><dd>Ngày {d(i.since)}</dd>
+                  <dt>Lấy</dt><dd><b>Ngày {d(i.due)}</b></dd>
                   {i.note && <><dt>Ghi chú</dt><dd>{i.note}</dd></>}
                 </dl>
                 {pic
@@ -185,7 +186,7 @@ function DepositForm({ cur, shoes, today, onClose, onSaved }: { cur: Deposit | n
       : await sb().from("deposits").insert({ ...row, product_code: key, product_name: shoe?.name ?? name.trim(), size_eu: shoe?.size_eu ?? null, price: shoe?.price ?? null });
     setBusy(false);
     if (error) setErr(explain(error.message));
-    else onSaved(cur ? `Đã lưu phiếu cọc ${key}.` : `Đã ghi cọc ${key}, giữ tới ${d(due)}.`);
+    else onSaved(cur ? `Đã lưu phiếu cọc ${key}.` : `Đã ghi cọc ${key}, ngày lấy ${d(due)}.`);
   }
 
   return (
@@ -215,7 +216,7 @@ function DepositForm({ cur, shoes, today, onClose, onSaved }: { cur: Deposit | n
             <input inputMode="numeric" value={money || amount === "0" ? money.toLocaleString("vi-VN") : ""} onChange={(e) => setAmount(e.target.value)} placeholder="vd. 100.000" required />
           </label>
           <label>Ngày cọc<input type="date" value={since} max={today} onChange={(e) => { setSince(e.target.value); if (e.target.value) setDue(plusMonth(e.target.value)); }} required /></label>
-          <label>Giữ tới ngày<input type="date" value={due} min={since} max={since ? plusMonth(since) : undefined} onChange={(e) => setDue(e.target.value)} required /></label>
+          <label>Ngày lấy<input type="date" value={due} min={since} max={since ? plusMonth(since) : undefined} onChange={(e) => setDue(e.target.value)} required /></label>
           <label className="wide">Ghi chú<input value={note} onChange={(e) => setNote(e.target.value)} maxLength={500} /></label>
         </div>
         {err && <p className="adm-msg adm-msg--err" role="alert">{err}</p>}
