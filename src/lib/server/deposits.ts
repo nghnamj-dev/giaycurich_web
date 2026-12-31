@@ -18,7 +18,7 @@ function card(i: DueItem, today: string) {
     `👟 ${i.code} · ${i.name}${i.size ? ` · size ${fmtSize(i.size)}` : ""}${i.order_no ? ` (đơn web ${i.order_no})` : ""}`,
     `Khách: ${i.customer}${i.phone ? ` · ${i.phone}` : ""}`,
     `Đã trả ${vnd(i.amount)} ngày ${d(i.since)}${i.rest && i.rest > 0 ? `, còn thu ${vnd(i.rest)}` : ""}`,
-    `Hạn: ${d(i.due)}${i.due < today ? " (đã quá hạn)" : " (hôm nay)"}`,
+    `Ngày lấy: ${d(i.due)}${i.due < today ? " (đã quá hạn)" : " (hôm nay)"}`,
   ].join("\n");
 }
 

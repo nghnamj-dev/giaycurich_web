@@ -4,10 +4,12 @@
  *   Khách: Anh Tuấn
  *   SĐT: 0901234567
  *   Tiền: 200k
- *   Hạn: 20/01        (không ghi thì giữ đủ 1 tháng)
+ *   Ngày cọc: 31/12   (không ghi thì là hôm nay)
+ *   Ngày lấy: 20/01   (không ghi thì giữ đủ 1 tháng; tối đa 1 tháng kể từ ngày cọc)
  *   Ghi chú: …        (không bắt buộc)
  *   Giày: …           (không bắt buộc, cho đôi chưa có trên web)
  * Viết liền 1 dòng cũng được: "cọc HH2475 Anh Tuấn 0901234567 200k".
+ * Nhắn lại cùng mã, cùng khách → sửa phiếu đang có.
  * "bỏ cọc HH2475" → mở bán lại; "đã lấy HH2475" → đã bán.
  * Thiếu hoặc không chắc thì KHÔNG ghi gì, chỉ nhắc lại mẫu. Quy tắc cọc nằm trong SQL (tg_deposit và trigger của bảng deposits).
  */
@@ -16,7 +18,7 @@ import { botDb } from "./sb-admin";
 import { reply } from "./telegram";
 
 export type DepositCommand =
-  | { act: "open"; code: string; customer: string; phone: string | null; amount: number; due: string | null; note: string | null; shoe: string | null }
+  | { act: "open"; code: string; customer: string; phone: string | null; amount: number; since: string | null; due: string | null; note: string | null; shoe: string | null }
   | { act: "done" | "cancelled"; code: string }
   | { act: "unclear"; code: string; why: string[] };
 
@@ -25,16 +27,21 @@ const CODE = "[a-z][a-z0-9._-]*\\d[a-z0-9._-]*";
 const plain = (s: string) => [...s].map((c) => { const p = c.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/đ/g, "d"); return p.length === c.length ? p : c; }).join("");
 const vnToday = () => new Date(Date.now() + 7 * 3600_000).toISOString().slice(0, 10);
 
-/** "20/1" → ngày gần nhất sắp tới. Ngày không có thật → null. */
-function dayFrom(dd: string, mm: string, yy: string | undefined, today: string) {
+const addDays = (day: string, n: number) => new Date(Date.parse(day) + n * 86400_000).toISOString().slice(0, 10);
+/** Ngày viết trong tin: 20/1, 20/01/2027, 20-1, hôm nay, hôm qua, mai. */
+const DATE = "(?:(hom nay|hom qua|(?:ngay )?mai)(?![a-z0-9])|(\\d{1,2})[/.-](\\d{1,2})(?:[/.-](\\d{4}|\\d{2}))?(?!\\d))";
+/** Không ghi năm: "after" = ngày gần nhất từ mốc trở đi (ngày lấy), "before" = gần nhất tính tới mốc (ngày cọc). Ngày không có thật → null. */
+function dayFrom([word, dd, mm, yy]: (string | undefined)[], base: string, dir: "after" | "before", today: string) {
+  if (word) return word === "hom nay" ? today : addDays(today, word === "hom qua" ? -1 : 1);
   const make = (y: number) => {
     const t = new Date(Date.UTC(y, Number(mm) - 1, Number(dd)));
     return t.getUTCDate() === Number(dd) && t.getUTCMonth() === Number(mm) - 1 ? t.toISOString().slice(0, 10) : null;
   };
-  const y = Number(today.slice(0, 4));
+  const y = Number(base.slice(0, 4));
   if (yy) return make(yy.length === 2 ? 2000 + Number(yy) : Number(yy));
   const near = make(y);
-  return near && near >= today ? near : make(y + 1);
+  if (dir === "before") return near && near <= base ? near : make(y - 1);
+  return near && near >= base ? near : make(y + 1);
 }
 
 /** Không phải tin về cọc → null. */
@@ -72,9 +79,18 @@ export function depositCommand(text?: string, today = vnToday()): DepositCommand
   const g = t.match(/(?:^|\n)[ \t]*(?:ten )?giay\s*:[ \t]*([^\n]*)/);
   if (g) { shoe = raw.slice(g.index! + g[0].length - g[1].length, g.index! + g[0].length).trim().slice(0, 200) || null; cut(g.index!, g[0].length); }
 
-  let due: string | null = null;
-  const h = t.match(/(?:han|den|toi|giu)(?: (?:den|toi|ngay|lay))*\s*:?\s*(\d{1,2})[/.-](\d{1,2})(?:[/.-](\d{4}|\d{2}))?(?!\d)/);
-  if (h) { due = dayFrom(h[1], h[2], h[3], today); if (!due || due < today) why.push("ngày hạn chưa đúng"); cut(h.index!, h[0].length); }
+  let since: string | null = null, due: string | null = null;
+  const c = t.match(new RegExp(`(?<![a-z0-9])(?:ngay (?:dat )?coc|coc ngay|dat ngay)\\s*:?\\s*${DATE}`));
+  if (c) { since = dayFrom(c.slice(1), today, "before", today); if (!since || since > today || since < addDays(today, -60)) why.push("ngày cọc chưa đúng"); cut(c.index!, c[0].length); }
+  const h = t.match(new RegExp(`(?<![a-z0-9])(?:khach[ \\t]+)?(?:ngay|hen|lay|han|den|toi|giu)(?:[ \\t]+(?:ngay|hen|khach|den|toi|lay|giay|hang))*\\s*:?\\s*${DATE}`));
+  if (h && /lay|han|den|toi|giu|hen/.test(h[0].slice(0, h[0].search(/\d|hom|mai/)))) {
+    const from = since ?? today;
+    due = dayFrom(h.slice(1), from, "after", today);
+    if (!due || due < from) why.push("ngày lấy chưa đúng");
+    cut(h.index!, h[0].length);
+  }
+  const loner = t.match(/(?<![\d.])\d{1,2}[/-]\d{1,2}(?:[/-]\d{2,4})?(?!\d)/);
+  if (loner) { why.push(`ngày ${loner[0]} là ngày cọc hay ngày lấy`); cut(loner.index!, loner[0].length); }
 
   let phone: string | null = null;
   const ph = t.match(/(?<![\d.])(?:\+?84|0)(?:[ .-]?\d){9}(?![\d])/);
@@ -94,7 +110,7 @@ export function depositCommand(text?: string, today = vnToday()): DepositCommand
   }
 
   // phần còn lại, bỏ các nhãn, là tên khách
-  const label = /(?<![a-z0-9])(?:ten khach|khach hang|khach|ten|sdt|so dien thoai|dien thoai|dt|zalo|tien coc|so tien|tien|coc)\s*:|(?<![a-z0-9])(?:khach hang|sdt|tien coc|so tien|coc)(?![a-z0-9])/;
+  const label = /(?<![a-z0-9])(?:ten khach|khach hang|khach|ten|sdt|so dien thoai|dien thoai|dt|zalo|tien coc|so tien|tien|coc|ngay coc|ngay lay|ngay hen lay|ngay|han)\s*:|(?<![a-z0-9])(?:khach hang|sdt|tien coc|so tien|coc)(?![a-z0-9])/;
   for (let l = t.match(label); l; l = t.match(label)) cut(l.index!, l[0].length);
   const customer = raw.replace(/\s*\n\s*/g, " ").replace(/\s+/g, " ").replace(/^[\s,;:.\-–|]+|[\s,;:.\-–|]+$/g, "").replace(/\s*[,;|–-]\s*(?=[,;|–-]|$)/g, "").trim();
 
@@ -106,14 +122,14 @@ export function depositCommand(text?: string, today = vnToday()): DepositCommand
   else if (times > 1) why.push("có 2 số tiền, hoặc số điện thoại chưa đủ 10 số");
   else if (!amount || amount < 1000 || amount > 100_000_000) why.push("tiền cọc chưa rõ, ghi kiểu 200k hoặc 200.000");
   if (why.length) return { act: "unclear", code, why };
-  return { act: "open", code, customer, phone, amount: amount!, due, note, shoe };
+  return { act: "open", code, customer, phone, amount: amount!, since, due, note, shoe };
 }
 
-type Dep = { product_code: string; product_name: string; size_eu: number | null; price: number | null; customer_name: string; phone: string | null; amount: number; due_date: string; note: string | null };
+type Dep = { deposit_date: string; product_code: string; product_name: string; size_eu: number | null; price: number | null; customer_name: string; phone: string | null; amount: number; due_date: string; note: string | null };
 type Result = { result: string; deposit?: Dep; order_no?: string | null; no_photo?: boolean; off_web?: boolean; product_status?: string };
 
 const d = (iso: string) => iso.split("-").reverse().join("/");
-const form = (code: string) => `cọc ${code}\nKhách: \nSĐT: \nTiền: `;
+const form = (code: string) => `cọc ${code}\nKhách: \nSĐT: \nTiền: \nNgày cọc: \nNgày lấy: `;
 
 export async function runDeposit(chatId: number, cmd: DepositCommand, msgId: number) {
   let text: string;
@@ -133,15 +149,15 @@ export function resultText(cmd: Exclude<DepositCommand, { act: "unclear" }>, r: 
   const x = r.deposit, code = cmd.code;
   const shoe = x ? `${code} (${x.product_name}${x.size_eu ? `, size ${fmtSize(x.size_eu)}` : ""})` : code;
   const who = x ? `${x.customer_name}${x.phone ? ` · ${x.phone}` : ""}` : "";
-  if (r.result === "ok" && x) {
+  if ((r.result === "ok" || r.result === "updated") && x) {
     if (cmd.act === "done") return `✅ ${shoe}: ${x.customer_name} đã lấy${r.product_status ? ", chuyển sang ĐÃ BÁN trên web" : ". Đã đóng phiếu cọc"}.`;
     if (cmd.act === "cancelled") return `✅ ${shoe}: ${x.customer_name} bỏ cọc${!r.product_status ? "" : r.product_status === "available" ? ", đã MỞ BÁN LẠI trên web" : r.product_status === "sold" ? ". Trên web đôi này đang ghi Đã bán nên mình giữ nguyên" : ""}.`;
     const rest = x.price == null ? 0 : x.price - x.amount;
     return [
-      `✅ Đã ghi cọc ${shoe}`,
+      `✅ ${r.result === "updated" ? "Đã sửa phiếu cọc" : "Đã ghi cọc"} ${shoe}`,
       `Khách: ${who}`,
       `Đã cọc ${vnd(x.amount)}${rest > 0 ? `, còn thu ${vnd(rest)}` : ""}`,
-      `Giữ tới ${d(x.due_date)}. Đến hạn mình sẽ báo.`,
+      `Ngày cọc ${d(x.deposit_date)} · ngày lấy ${d(x.due_date)}. Tới ngày lấy mình sẽ báo.`,
       ...(x.note ? [`Ghi chú: ${x.note}`] : []),
       ...(r.off_web ? [`⚠️ Mã ${code} chưa có trên web. Nếu gõ nhầm mã thì nhắn "bỏ cọc ${code}" rồi ghi lại.`] : []),
       ...(r.no_photo ? ["Đôi này đang ẩn trên web, khi hiện lên sẽ ghi \"Đang được giữ\"."] : []),
@@ -149,12 +165,13 @@ export function resultText(cmd: Exclude<DepositCommand, { act: "unclear" }>, r: 
     ].join("\n");
   }
   switch (r.result) {
-    case "already": return `☑️ ${shoe} đang có khách cọc rồi: ${who}, đã cọc ${vnd(x!.amount)}, giữ tới ${d(x!.due_date)}. Chưa đổi gì.\nMuốn sửa thông tin: trang quản trị → Thêm → Giày cọc.`;
+    case "same": return `☑️ ${shoe} đã ghi cọc từ trước, thông tin giống hệt: ${who}, đã cọc ${vnd(x!.amount)}, ngày cọc ${d(x!.deposit_date)}, ngày lấy ${d(x!.due_date)}.`;
+    case "already": return `☑️ ${shoe} đang có khách cọc rồi: ${who}, đã cọc ${vnd(x!.amount)}, ngày lấy ${d(x!.due_date)}. Chưa đổi gì.\nKhách này bỏ thì nhắn "bỏ cọc ${code}" trước, rồi ghi khách mới.`;
     case "none": return `❓ ${code} không có khách nào đang cọc. Chưa đổi gì.`;
     case "web_order": return `✋ ${code} đang giữ cho khách web, đơn ${r.order_no}. Chưa đổi gì. Vào trang quản trị → Đơn hàng để xử lý.`;
     case "deposit_sold": return `✋ ${code} trên web đang ghi Đã bán, chưa ghi cọc. Nếu nhầm thì nhắn "mở lại ${code}" trước.`;
     case "deposit_locked": return `✋ Có khách web đang chuyển khoản đôi ${code}. Chờ 5 phút rồi nhắn lại.`;
-    case "deposits_max_1_month": return `✋ Chưa ghi cọc ${code}: chỉ giữ được tối đa 1 tháng. Sửa ngày hạn, hoặc bỏ dòng Hạn để giữ đủ 1 tháng.`;
+    case "deposits_max_1_month": return `✋ Chưa ghi cọc ${code}: ngày lấy phải trong vòng 1 tháng kể từ ngày cọc. Sửa lại, hoặc bỏ dòng Ngày lấy để giữ đủ 1 tháng.`;
     default: return `⚠️ ${code}: chưa làm được (${r.result}).`;
   }
 }
