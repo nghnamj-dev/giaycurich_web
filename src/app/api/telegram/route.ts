@@ -11,6 +11,7 @@
  * Mã CHƯA CÓ trên web: bot giữ ảnh theo mã (bảng tg_holds), khi file Excel hoặc /admin thêm mã đó thì tự up.
  * CẬP NHẬT KHO: nhắn "bán HH2475" / "mở lại HH2475" (nhiều mã cách nhau dấu cách), hoặc thả file .xlsx KiotViet vào nhóm
  * (xem lib/server/stock.ts).
+ * GIÀY CỌC: nhắn "cọc HH2475" kèm tên khách, SĐT, tiền; "bỏ cọc HH2475"; "đã lấy HH2475" (xem lib/server/deposit-chat.ts).
  * Chỉ nhóm đã được chủ shop duyệt trong /admin → Telegram mới dùng được.
  */
 import { after } from "next/server";
@@ -18,6 +19,7 @@ import { botDb, botSecret } from "@/lib/server/sb-admin";
 import { botToken, ensureUpdates, igReady, reply, webhookSecret } from "@/lib/server/telegram";
 import { uploadPair, type PairResult } from "@/lib/server/pair";
 import { kickBatch, releaseHolds } from "@/lib/server/batch";
+import { depositCommand, runDeposit } from "@/lib/server/deposit-chat";
 import { importFile, isSheet, setStock, stockCommand } from "@/lib/server/stock";
 
 export const runtime = "nodejs";
@@ -80,6 +82,11 @@ export async function POST(req: Request) {
   }
 
   // 0) Cập nhật kho: lệnh "bán"/"mở lại" (kể cả ghi ở chú thích ảnh, vd. ảnh hóa đơn → ảnh đó không phải ảnh giày) và file KiotViet
+  const deposit = depositCommand(m.text ?? m.caption); // chú thích ảnh cũng được, vd. ảnh chụp chuyển khoản
+  if (deposit) {
+    after(() => runDeposit(chatId, deposit, m.message_id));
+    return Response.json({ ok: true });
+  }
   const stock = stockCommand(m.text ?? m.caption);
   if (stock) {
     after(() => setStock(chatId, stock, m.message_id));
@@ -130,6 +137,11 @@ async function edited(m: Msg, origin: string) {
   const chatId = m.chat.id;
   if (!(await botDb<{ approved: boolean }>("chat", { chat_id: chatId, title: m.chat.title ?? null })).approved) return;
   const text = m.text ?? m.caption;
+  const deposit = depositCommand(text); // tin cọc ghi thiếu, bấm Sửa cho đủ → ghi; đã ghi rồi thì bot chỉ báo "đang có khách cọc"
+  if (deposit) {
+    after(() => runDeposit(chatId, deposit, m.message_id));
+    return;
+  }
   if (stockCommand(text)) {
     after(() => reply(chatId, "ℹ️ Sửa tin \"bán\" hoặc \"mở lại\" thì bot không làm lại. Nhắn nhầm mã thì nhắn tin mới: \"mở lại\" mã nhầm, rồi \"bán\" mã đúng.", m.message_id));
     return;
