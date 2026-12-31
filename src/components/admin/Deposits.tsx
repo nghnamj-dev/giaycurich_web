@@ -6,7 +6,7 @@
  */
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { sb } from "@/lib/sb-browser";
-import { fmtSize, vnd } from "@/lib/format";
+import { fmtSize, plusMonth, vnd } from "@/lib/format";
 import type { Role } from "./AdminApp";
 import type { Order } from "./Orders";
 
@@ -24,12 +24,6 @@ type View = "active" | "due" | "closed";
 
 const vnDay = (iso: string | number) => new Date(new Date(iso).getTime() + 7 * 3600_000).toISOString().slice(0, 10);
 const d = (day: string) => day.split("-").reverse().join("/");
-/** Cộng 1 tháng, cuối tháng thì lùi về ngày cuối (31/01 → 28/02), giống cách tính của cơ sở dữ liệu. */
-function plusMonth(day: string) {
-  const [y, m, dd] = day.split("-").map(Number);
-  const last = new Date(Date.UTC(y, m + 1, 0)).getUTCDate();
-  return new Date(Date.UTC(y, m, Math.min(dd, last))).toISOString().slice(0, 10);
-}
 const daysLeft = (due: string, today: string) => Math.round((Date.parse(due) - Date.parse(today)) / 86400_000);
 const ERR: [string, string][] = [
   ["deposit_sold", "Đôi này đã bán rồi, không ghi cọc được."],
