@@ -12,7 +12,7 @@ import type { Order } from "./Orders";
 
 type Deposit = {
   id: number; product_code: string; product_name: string; size_eu: number | null; price: number | null;
-  customer_name: string; phone: string | null; amount: number; deposit_date: string; due_date: string;
+  customer_name: string; phone: string | null; amount: number; deposit_date: string; due_date: string; extended_at?: string | null;
   note: string | null; status: "active" | "done" | "cancelled"; closed_at: string | null;
 };
 type Shoe = { code: string; name: string; size_eu: number; price: number; images: string[]; status: string };
@@ -216,7 +216,7 @@ function DepositForm({ cur, shoes, today, onClose, onSaved }: { cur: Deposit | n
             <input inputMode="numeric" value={money || amount === "0" ? money.toLocaleString("vi-VN") : ""} onChange={(e) => setAmount(e.target.value)} placeholder="vd. 100.000" required />
           </label>
           <label>Ngày cọc<input type="date" value={since} max={today} onChange={(e) => { setSince(e.target.value); if (e.target.value) setDue(plusMonth(e.target.value)); }} required /></label>
-          <label>Ngày lấy<input type="date" value={due} min={since} max={since ? plusMonth(since) : undefined} onChange={(e) => setDue(e.target.value)} required /></label>
+          <label>Ngày lấy<input type="date" value={due} min={since} max={since && !cur?.extended_at ? plusMonth(since) : undefined} onChange={(e) => setDue(e.target.value)} required /></label>
           <label className="wide">Ghi chú<input value={note} onChange={(e) => setNote(e.target.value)} maxLength={500} /></label>
         </div>
         {err && <p className="adm-msg adm-msg--err" role="alert">{err}</p>}
