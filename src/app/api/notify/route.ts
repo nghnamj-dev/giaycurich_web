@@ -1,5 +1,5 @@
 /**
- * Database Supabase gọi vào đây khi có đơn mới hoặc đơn đã thanh toán.
+ * Database Supabase gọi vào đây khi khách đã cọc hoặc trả đủ.
  * Kèm mật khẩu x-notify-secret = biến NOTIFY_SECRET trên Vercel (Supabase giữ bản trong Vault).
  * GET (nhân viên đăng nhập): xem kênh email đã cài đủ chưa.
  * PUT (chủ shop): gửi tin thử qua 1 kênh ({ channel: "email" | "telegram" }) tới nơi nhận đang lưu, trả kết quả ngay.

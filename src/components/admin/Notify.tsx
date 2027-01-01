@@ -1,5 +1,5 @@
 "use client";
-/** Chủ shop: chọn nhóm Telegram (đơn mới + đơn đã thanh toán) và email (đơn đã thanh toán) nhận báo đơn, gửi tin thử. */
+/** Chủ shop: chọn nhóm Telegram và email nhận báo đơn khi khách đã cọc hoặc trả đủ, gửi tin thử. */
 import { useCallback, useEffect, useState } from "react";
 import { sb } from "@/lib/sb-browser";
 
@@ -79,7 +79,7 @@ export function Notify() {
 
       <div className="adm-card">
         <b>Nhóm Telegram nhận báo đơn</b>
-        <p>Bot nhắn khi có <b>đơn mới</b> và khi đơn <b>đã thanh toán</b>, kèm tên, số điện thoại và địa chỉ khách. Chỉ tick nhóm của người xử lý đơn.</p>
+        <p>Bot nhắn khi khách <b>đã cọc</b> hoặc <b>trả đủ</b>, kèm số tiền còn thu, tên, số điện thoại và địa chỉ khách. Chỉ tick nhóm của người xử lý đơn.</p>
         {chats.length === 0 && <p className="adm-empty">Chưa thấy nhóm nào. Thêm bot vào nhóm, nhắn 1 tin trong nhóm rồi bấm Tải lại.</p>}
         {chats.map((c) => (
           <label key={c.chat_id} className="adm-dep-chat"><input type="checkbox" checked={c.order_notify} onChange={(e) => pick(c, e.target.checked)} /> {c.title}</label>

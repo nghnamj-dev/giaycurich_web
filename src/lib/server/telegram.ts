@@ -19,6 +19,16 @@ export async function tg<T = unknown>(method: string, body?: Record<string, unkn
   return json.result;
 }
 
+/** Nhắn vào 1 nhóm/người. Telegram đổi số nhóm khi nhóm được nâng cấp → gửi lại vào số mới. */
+export async function sendText(chat_id: number, text: string) {
+  const body = { text, link_preview_options: { is_disabled: true } };
+  try { await tg("sendMessage", { chat_id, ...body }); }
+  catch (e) {
+    if (!(e instanceof TgError) || !e.migrateTo) throw e;
+    await tg("sendMessage", { chat_id: e.migrateTo, ...body });
+  }
+}
+
 export async function downloadFile(fileId: string): Promise<Buffer> {
   const f = await tg<{ file_path: string }>("getFile", { file_id: fileId });
   const res = await fetch(`https://api.telegram.org/file/bot${botToken()}/${f.file_path}`, { cache: "no-store" });

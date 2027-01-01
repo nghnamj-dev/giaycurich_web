@@ -77,7 +77,7 @@ export function Telegram() {
 
       <div className="adm-card">
         <b>Báo giày cọc đến hạn</b>
-        <p className="adm-note">Mỗi sáng khoảng 9 đến 10 giờ, có đôi cọc tới hạn thì bot nhắn tin. Muốn nhận riêng: mở {st?.bot ? <a href={`https://t.me/${st.bot}`} target="_blank" rel="noopener">@{st.bot}</a> : "bot"} trong Telegram, bấm <b>Start</b>, bấm Tải lại ở trang này, rồi tick tên bạn. Không tick ai thì bot nhắn vào nhóm đã được phép.</p>
+        <p className="adm-note">Mỗi sáng khoảng 9 đến 10 giờ, có đôi cọc tới hạn thì bot nhắn tin, chưa xử lý thì 3 ngày nhắc lại một lần. Muốn nhận riêng: mở {st?.bot ? <a href={`https://t.me/${st.bot}`} target="_blank" rel="noopener">@{st.bot}</a> : "bot"} trong Telegram, bấm <b>Start</b>, bấm Tải lại ở trang này, rồi tick tên bạn. Không tick ai thì bot nhắn vào nhóm đã được phép.</p>
         {chats.map((c) => (
           <label key={c.chat_id} className="adm-dep-chat"><input type="checkbox" checked={!!c.deposit_notify} onChange={(e) => notify(c, e.target.checked)} /> {c.title}</label>
         ))}

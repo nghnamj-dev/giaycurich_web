@@ -1,7 +1,7 @@
 /** Tin Telegram báo giày cọc đến hạn. Dữ liệu và quy tắc hạn nằm trong hàm SQL deposits_due (supabase/migrations/20261231_giay_coc.sql). */
 import { fmtSize, vnd } from "@/lib/format";
 import { botDb } from "./sb-admin";
-import { tg } from "./telegram";
+import { sendText } from "./telegram";
 
 export type DueItem = {
   kind: "deposit" | "order"; id: string; code: string; name: string; size: number | null; rest: number | null;
@@ -31,12 +31,12 @@ export function dueMessage(items: DueItem[], today: string): string | null {
     ...fresh.slice(0, MAX).map((i) => card(i, today)),
     ...(fresh.length > MAX ? [`… và ${fresh.length - MAX} đôi nữa`] : []),
     ...(old.length ? [`Đã báo trước đó, vẫn chưa xử lý: ${old.slice(0, 20).map((i) => i.code).join(", ")}${old.length > 20 ? "…" : ""}`] : []),
-    `Bấm "Khách đã lấy" hoặc "Khách bỏ cọc" tại: ${site()}/admin?muc=deposits`,
+    `Bấm "Khách đã lấy" hoặc "Khách bỏ cọc" tại: ${site()}/admin?muc=deposits\nĐôi có mã đơn web thì đổi trạng thái tại: ${site()}/admin?muc=orders`,
   ].join("\n\n");
 }
 
 async function send(ids: number[], text: string) {
-  const r = await Promise.allSettled(ids.map((chat_id) => tg("sendMessage", { chat_id, text, link_preview_options: { is_disabled: true } })));
+  const r = await Promise.allSettled(ids.map((chat_id) => sendText(chat_id, text)));
   r.forEach((x) => { if (x.status === "rejected") console.error("[coc] gửi tin lỗi", (x.reason as Error).message); });
   return r.filter((x) => x.status === "fulfilled").length;
 }
