@@ -86,7 +86,7 @@ export function Checkout({ p, t, onClose }: { p: Product; t: Dict; onClose: () =
     if (!/^0\d{9}$/.test(f.phone.replace(/[\s.]/g, ""))) return c.errPhone;
     if (needAddr && (!f.ward.trim() || !f.street.trim())) return c.errAddr;
     if (f.delivery === "pickup" && (!f.pickupDate || f.pickupDate < isoDay() || f.pickupDate > lastPickup())) return c.errDate;
-    if (pay === "deposit" && f.deposit < minDeposit) return fill(c.errDepositMin, { min: vnd(minDeposit) });
+    if (pay === "deposit" && f.deposit < minDeposit) return fill(f.deposit ? c.errDepositMin : c.errDepositEmpty, { min: vnd(minDeposit) });
     if (pay === "deposit" && f.deposit > total) return fill(c.errDepositMax, { total: vnd(total) });
     return "";
   }
