@@ -98,7 +98,7 @@ export function Checkout({ p, t, onClose }: { p: Product; t: Dict; onClose: () =
 
   async function showQr(o: Placed) {
     const payload = vietQrPayload({ bin: payment.bin, account: payment.account, service: payment.service, amount: o.amount, content: o.transfer_content });
-    setQr(await QRCode.toDataURL(payload, { width: 720, margin: 2, errorCorrectionLevel: "M" }));
+    setQr(await QRCode.toDataURL(payload, { width: 740, margin: 0, errorCorrectionLevel: "M", color: { dark: "#000000ff", light: "#f8f8f8ff" } }));
     const t0 = Date.now();
     setNow(t0);
     setDeadline(t0 + payment.lockMinutes * 60_000);
