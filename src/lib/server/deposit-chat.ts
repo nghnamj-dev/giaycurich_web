@@ -11,6 +11,9 @@
  * Viết liền 1 dòng cũng được: "cọc HH2475 Anh Tuấn 0901234567 200k".
  * Nhắn lại cùng mã, cùng khách → sửa phiếu đang có.
  * "bỏ cọc HH2475" → mở bán lại; "đã lấy HH2475" → đã bán.
+ * HẸN LẠI: trả lời (Reply) tin nhắc của bot bằng "hẹn lại 3 ngày nữa", "hẹn lại ngày 10/1", "hẹn lại thứ 7";
+ * hoặc ghi kèm mã giày / mã đơn: "HH2475 hẹn lại 3 ngày nữa". Số ngày tính từ hôm nhắn; "gia hạn thêm 3 ngày" tính từ hạn cũ.
+ * Trả lời tin của bot thì "bỏ cọc", "đã lấy" cũng không cần ghi mã. Dùng được cho cả đơn web.
  * Thiếu hoặc không chắc thì KHÔNG ghi gì, chỉ nhắc lại mẫu. Quy tắc cọc nằm trong SQL (tg_deposit và trigger của bảng deposits).
  */
 import { fmtSize, vnd } from "@/lib/format";
@@ -20,6 +23,8 @@ import { reply } from "./telegram";
 export type DepositCommand =
   | { act: "open"; code: string; customer: string; phone: string | null; amount: number; since: string | null; due: string | null; note: string | null; shoe: string | null }
   | { act: "done" | "cancelled"; code: string }
+  | { act: "extend"; code: string; days: number | null; due: string | null; from_due: boolean }
+  | { act: "no_code" }
   | { act: "unclear"; code: string; why: string[] };
 
 const CODE = "[a-z][a-z0-9._-]*\\d[a-z0-9._-]*";
@@ -44,9 +49,56 @@ function dayFrom([word, dd, mm, yy]: (string | undefined)[], base: string, dir: 
   return near && near >= base ? near : make(y + 1);
 }
 
-/** Không phải tin về cọc → null. */
-export function depositCommand(text?: string, today = vnToday()): DepositCommand | null {
+/** Mã trong tin: đơn web (DH1010) được ưu tiên hơn mã giày. Nhiều đôi → "many". */
+function codeIn(text: string): string | "many" | null {
+  const all = (re: RegExp) => [...new Set([...text.toUpperCase().matchAll(re)].map((m) => m[1]))];
+  const dh = all(/(?<![A-Z0-9])(DH\d{4,})(?![A-Z0-9])/g);
+  let shoes = all(/(?<![A-Z0-9])((?:HH|GCR)\d+)(?![A-Z0-9])/g);
+  if (!shoes.length) shoes = all(/(?<![A-Z0-9])((?!DH)[A-Z]{2,5}\d{3,})(?![A-Z0-9])/g);
+  if (dh.length > 1 || shoes.length > 1) return "many";
+  return dh[0] ?? shoes[0] ?? null;
+}
+
+const WORDS: Record<string, number> = { mot: 1, hai: 2, ba: 3, bon: 4, nam: 5, sau: 6, bay: 7, tam: 8, chin: 9, muoi: 10 };
+/** "3 ngày", "1 tuần", "ngày 10/1", "10 tháng 1", "mai", "thứ 7", "chủ nhật" → số ngày hoặc ngày cụ thể. */
+function whenIn(t: string, today: string): { days: number | null; due: string | null } | null {
+  const dm = t.match(/(?<!\d)(\d{1,2}) thang (\d{1,2})(?!\d)/);
+  if (dm) { const due = dayFrom([undefined, dm[1], dm[2], undefined], today, "after", today); return due ? { days: null, due } : null; }
+  const n = t.match(new RegExp(`(?<![a-z0-9/.-])(\\d{1,3}|${Object.keys(WORDS).join("|")})\\s*(ngay|hom|bua|tuan|thang)(?![a-z0-9])`));
+  if (n) return { days: (WORDS[n[1]] ?? Number(n[1])) * (n[2] === "tuan" ? 7 : n[2] === "thang" ? 30 : 1), due: null };
+  const w = t.match(/(?<![a-z0-9])(?:thu (hai|ba|tu|nam|sau|bay|[2-7])|(chu nhat|cn))(?![a-z0-9])/);
+  if (w) {
+    const day = w[2] ? 0 : ({ hai: 1, ba: 2, tu: 3, nam: 4, sau: 5, bay: 6 } as Record<string, number>)[w[1]] ?? Number(w[1]) - 1;
+    return { days: null, due: addDays(today, (day - new Date(today).getUTCDay() + 7) % 7 || 7) };
+  }
+  const at = t.match(new RegExp(`(?<![a-z0-9])${DATE}`));
+  const due = at && dayFrom(at.slice(1), today, "after", today);
+  return due ? { days: null, due } : null;
+}
+
+/** Hẹn lại, và "bỏ cọc"/"đã lấy" không ghi mã khi trả lời tin của bot. */
+function followUp(t: string, today: string, replied?: string): DepositCommand | null {
+  if (/^(?:(?:hh|gcr)?[\s:.-]*[a-z0-9._-]*\d\s*:?\s*)?(?:dat )?coc(?![a-z0-9])/.test(t) || /^(?:ban|mo lai)(?![a-z0-9])/.test(t)) return null; // ghi cọc mới, lệnh kho
+  const fixed = t.replace(/(?<![a-z0-9])(hh|gcr|dh)[\s:.-]+(?=\d{3,})/g, "$1");
+  const own = codeIn(fixed), from = replied ? codeIn(replied.normalize("NFC")) : null;
+  const close = fixed.replace(/[.!]+$/, "").match(/^(?:khach )?(?:nay )?(?:da )?(bo coc|huy coc|lay roi|da lay|lay giay roi|toi lay roi)(?: roi)?$/);
+  if (close && from) return from === "many" ? { act: "no_code" } : { act: /coc/.test(close[1]) ? "cancelled" : "done", code: from };
+
+  const strong = /(?<![a-z0-9])(hen lai|hen them|gia han|doi hen|doi lai|doi ngay|noi them|xin them)(?![a-z0-9])/.test(fixed);
+  const weak = from ? /(?<![a-z0-9])(hen|doi|them|cho|nua)(?![a-z0-9])/ : /(?<![a-z0-9])hen(?![a-z0-9])/;
+  if (!strong && !((from || own) && weak.test(fixed))) return null;
+  const when = whenIn(fixed.replace(/(?<![a-z0-9])(?:hh|gcr|dh)\d+/g, " "), today);
+  const code = own ?? from;
+  if (!when) return strong && code && code !== "many" ? { act: "unclear", code, why: ["chưa rõ hẹn lại tới ngày nào"] } : null;
+  if (!code || code === "many") return strong || replied ? { act: "no_code" } : null;
+  return { act: "extend", code, ...when, from_due: when.days != null && /(?<![a-z0-9])(them|gia han)(?![a-z0-9])/.test(fixed) };
+}
+
+/** Không phải tin về cọc → null. replied = nội dung tin của bot mà người nhắn đang trả lời (Reply). */
+export function depositCommand(text?: string, today = vnToday(), replied?: string): DepositCommand | null {
   if (!text) return null;
+  const more = followUp(plain(text.normalize("NFC").trim().replace(/^\//, "").replace(/#/g, "")).replace(/\s+/g, " "), today, replied);
+  if (more) return more;
   let raw = text.normalize("NFC").trim().replace(/^\//, "").replace(/#/g, "");
   let t = plain(raw);
   // "cọc HH:2439", "cọc HH 2439" → "cọc HH2439" (chỉ sửa ở chỗ ghi mã, ngay đầu tin)
@@ -126,17 +178,20 @@ export function depositCommand(text?: string, today = vnToday()): DepositCommand
 }
 
 type Dep = { deposit_date: string; product_code: string; product_name: string; size_eu: number | null; price: number | null; customer_name: string; phone: string | null; amount: number; due_date: string; note: string | null };
-type Result = { result: string; deposit?: Dep; order_no?: string | null; no_photo?: boolean; off_web?: boolean; product_status?: string };
+type Ord = { order_no: string; product_code: string; product_name: string; size_eu: number | null; customer_name: string; phone: string; status: string };
+type Result = { order?: Ord; old_due?: string; due?: string; result: string; deposit?: Dep; order_no?: string | null; no_photo?: boolean; off_web?: boolean; product_status?: string };
 
 const d = (iso: string) => iso.split("-").reverse().join("/");
 const form = (code: string) => `cọc ${code}\nKhách: \nSĐT: \nTiền: \nNgày cọc: \nNgày lấy: `;
 
 export async function runDeposit(chatId: number, cmd: DepositCommand, msgId: number) {
   let text: string;
-  if (cmd.act === "unclear") text = `✋ Chưa ghi cọc ${cmd.code}: ${cmd.why.join("; ")}.\nCopy mẫu này, điền vào rồi gửi lại:\n\n${form(cmd.code)}`;
+  if (cmd.act === "no_code") text = "✋ Chưa rõ là đôi nào. Trả lời (Reply) đúng tin nhắc của đôi đó, hoặc ghi kèm mã, ví dụ: HH2475 hẹn lại 3 ngày nữa.";
+  else if (cmd.act === "unclear" && /hẹn lại/.test(cmd.why[0])) text = `✋ Chưa đổi ngày ${cmd.code}: ${cmd.why[0]}. Ghi kiểu "hẹn lại 3 ngày nữa" hoặc "hẹn lại ngày 10/1".`;
+  else if (cmd.act === "unclear") text = `✋ Chưa ghi cọc ${cmd.code}: ${cmd.why.join("; ")}.\nCopy mẫu này, điền vào rồi gửi lại:\n\n${form(cmd.code)}`;
   else {
     try {
-      const r = await botDb<Result>("deposit", cmd);
+      const r = await botDb<Result>("deposit", { ...cmd, chat_id: chatId });
       text = resultText(cmd, r);
     } catch (e) {
       text = `⚠️ Chưa làm được (${(e as Error).message}). Nhắn lại giúp mình, hoặc làm trong trang quản trị → Thêm → Giày cọc.`;
@@ -145,19 +200,21 @@ export async function runDeposit(chatId: number, cmd: DepositCommand, msgId: num
   await reply(chatId, text, msgId);
 }
 
-export function resultText(cmd: Exclude<DepositCommand, { act: "unclear" }>, r: Result): string {
+export function resultText(cmd: Exclude<DepositCommand, { act: "unclear" | "no_code" }>, r: Result): string {
+  if (r.order) return orderText(cmd, r, r.order);
   const x = r.deposit, code = cmd.code;
   const shoe = x ? `${code} (${x.product_name}${x.size_eu ? `, size ${fmtSize(x.size_eu)}` : ""})` : code;
   const who = x ? `${x.customer_name}${x.phone ? ` · ${x.phone}` : ""}` : "";
   if ((r.result === "ok" || r.result === "updated") && x) {
     if (cmd.act === "done") return `✅ ${shoe}: ${x.customer_name} đã lấy${r.product_status ? ", chuyển sang ĐÃ BÁN trên web" : ". Đã đóng phiếu cọc"}.`;
     if (cmd.act === "cancelled") return `✅ ${shoe}: ${x.customer_name} bỏ cọc${!r.product_status ? "" : r.product_status === "available" ? ", đã MỞ BÁN LẠI trên web" : r.product_status === "sold" ? ". Trên web đôi này đang ghi Đã bán nên mình giữ nguyên" : ""}.`;
+    if (cmd.act === "extend") return `📅 ${shoe}: đã hẹn lại.\nKhách: ${who}\nNgày lấy mới: ${d(x.due_date)} (trước là ${d(r.old_due!)}). Mình sẽ nhắc trước 1 ngày.`;
     const rest = x.price == null ? 0 : x.price - x.amount;
     return [
       `✅ ${r.result === "updated" ? "Đã sửa phiếu cọc" : "Đã ghi cọc"} ${shoe}`,
       `Khách: ${who}`,
       `Đã cọc ${vnd(x.amount)}${rest > 0 ? `, còn thu ${vnd(rest)}` : ""}`,
-      `Ngày cọc ${d(x.deposit_date)} · ngày lấy ${d(x.due_date)}. Tới ngày lấy mình sẽ báo.`,
+      `Ngày cọc ${d(x.deposit_date)} · ngày lấy ${d(x.due_date)}. Mình sẽ nhắc trước 1 ngày.`,
       ...(x.note ? [`Ghi chú: ${x.note}`] : []),
       ...(r.off_web ? [`⚠️ Mã ${code} chưa có trên web. Nếu gõ nhầm mã thì nhắn "bỏ cọc ${code}" rồi ghi lại.`] : []),
       ...(r.no_photo ? ["Đôi này đang ẩn trên web, khi hiện lên sẽ ghi \"Đang được giữ\"."] : []),
@@ -165,6 +222,8 @@ export function resultText(cmd: Exclude<DepositCommand, { act: "unclear" }>, r: 
     ].join("\n");
   }
   switch (r.result) {
+    case "bad_day": return `✋ Chưa đổi ngày ${code}: ngày hẹn lại phải từ hôm nay tới tối đa 90 ngày nữa.`;
+    case "not_allowed": return "✋ Nhóm này chưa được dùng lệnh cọc.";
     case "same": return `☑️ ${shoe} đã ghi cọc từ trước, thông tin giống hệt: ${who}, đã cọc ${vnd(x!.amount)}, ngày cọc ${d(x!.deposit_date)}, ngày lấy ${d(x!.due_date)}.`;
     case "already": return `☑️ ${shoe} đang có khách cọc rồi: ${who}, đã cọc ${vnd(x!.amount)}, ngày lấy ${d(x!.due_date)}. Chưa đổi gì.\nKhách này bỏ thì nhắn "bỏ cọc ${code}" trước, rồi ghi khách mới.`;
     case "none": return `❓ ${code} không có khách nào đang cọc. Chưa đổi gì.`;
@@ -175,3 +234,17 @@ export function resultText(cmd: Exclude<DepositCommand, { act: "unclear" }>, r: 
     default: return `⚠️ ${code}: chưa làm được (${r.result}).`;
   }
 }
+
+/** Kết quả cho đơn đặt trên web. */
+function orderText(cmd: Exclude<DepositCommand, { act: "unclear" | "no_code" }>, r: Result, o: Ord): string {
+  const shoe = `Đơn ${o.order_no} · ${o.product_code} (${o.product_name}${o.size_eu ? `, size ${fmtSize(Number(o.size_eu))}` : ""})`;
+  if (r.result === "order_full") return `✋ ${shoe}: khách đã trả đủ tiền nên chưa đổi gì. Vào trang quản trị → Đơn hàng để xử lý.`;
+  if (r.result === "order_status") return `❓ ${shoe} ${o.status === "done" ? "đã hoàn tất" : o.status === "cancelled" ? "đã hủy" : "chưa nhận tiền"}. Chưa đổi gì.`;
+  if (cmd.act === "done") return `✅ ${shoe}: ${o.customer_name} đã lấy. Đơn chuyển sang Hoàn tất, giày là ĐÃ BÁN trên web.`;
+  if (cmd.act === "cancelled") return `✅ ${shoe}: ${o.customer_name} bỏ cọc. Đơn đã hủy, giày MỞ BÁN LẠI trên web.`;
+  return `📅 ${shoe}: đã hẹn lại.\nKhách: ${o.customer_name} · ${o.phone}\nNgày lấy mới: ${d(r.due!)} (trước là ${d(r.old_due!)}). Mình sẽ nhắc trước 1 ngày.`;
+}
+
+/** Nhóm chưa "Cho phép" nhưng nhận báo đơn / nhắc cọc thì vẫn được dùng lệnh cọc. */
+export const depositAllowed = (chatId: number) =>
+  botDb<{ allowed?: boolean }>("deposit", { act: "check", chat_id: chatId }).then((r) => !!r.allowed).catch(() => false);
