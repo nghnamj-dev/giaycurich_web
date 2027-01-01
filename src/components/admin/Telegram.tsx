@@ -59,7 +59,7 @@ export function Telegram() {
 
       <div className="adm-card">
         <b>2. Cho phép nhóm</b>
-        <p className="adm-note">Thêm bot vào nhóm Telegram của shop và nhắn 1 tin bất kỳ trong nhóm. Nhóm sẽ hiện ở đây, bấm <b>Cho phép</b>. Nhóm lạ (người ngoài tự thêm bot vào) sẽ không dùng được bot.</p>
+        <p className="adm-note">Thêm bot vào nhóm Telegram của shop và nhắn 1 tin bất kỳ trong nhóm. Nhóm sẽ hiện ở đây, bấm <b>Cho phép</b>. Nhóm lạ (người ngoài tự thêm bot vào) sẽ không dùng được bot. Nhóm chỉ để <b>báo đơn hàng</b> thì không bấm Cho phép, mà tick ở mục <b>Báo đơn</b>.</p>
         {chats.length === 0 ? <p className="adm-empty">Chưa có nhóm nào nhắn cho bot.</p> : (
           <table className="adm-table"><tbody>
             {chats.map((c) => (

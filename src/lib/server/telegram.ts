@@ -6,12 +6,16 @@ export const botToken = () => process.env.TELEGRAM_BOT_TOKEN || "";
 /** Mật khẩu riêng Telegram gửi kèm mỗi lần báo tin; suy ra từ token nên không cần cài thêm. */
 export const webhookSecret = () => createHash("sha256").update(`gcr-webhook:${botToken()}`).digest("hex").slice(0, 48);
 
+export class TgError extends Error {
+  constructor(message: string, readonly migrateTo?: number) { super(message); }
+}
+
 export async function tg<T = unknown>(method: string, body?: Record<string, unknown>): Promise<T> {
   const res = await fetch(`https://api.telegram.org/bot${botToken()}/${method}`, {
     method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body ?? {}), cache: "no-store",
   });
-  const json = (await res.json()) as { ok: boolean; result: T; description?: string };
-  if (!json.ok) throw new Error(json.description || `telegram_${method}_failed`);
+  const json = (await res.json()) as { ok: boolean; result: T; description?: string; parameters?: { migrate_to_chat_id?: number } };
+  if (!json.ok) throw new TgError(json.description || `telegram_${method}_failed`, json.parameters?.migrate_to_chat_id);
   return json.result;
 }
 

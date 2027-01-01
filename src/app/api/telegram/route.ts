@@ -73,11 +73,12 @@ export async function POST(req: Request) {
 
   const chatId = m.chat.id;
   const title = m.chat.title || [m.chat.first_name, m.chat.username && `@${m.chat.username}`].filter(Boolean).join(" ") || String(chatId);
-  const chat = await botDb<{ approved: boolean }>("chat", { chat_id: chatId, title });
+  const chat = await botDb<{ approved: boolean; isNew?: boolean }>("chat", { chat_id: chatId, title });
 
   if (!chat.approved) {
     if (m.text && m.chat.type === "private") after(() => reply(chatId, `Đã kết nối với bot.\nMuốn nhận tin giày cọc đến hạn tại đây: chủ shop vào trang quản trị → Telegram, tìm "${title}" và tick "Nhận báo giày cọc".`, m.message_id));
-    else if (m.text) after(() => reply(chatId, `Nhóm "${title}" chưa được phép up ảnh lên web.\nChủ shop vào trang quản trị → mục Telegram → bấm "Cho phép" cho nhóm này.`, m.message_id));
+    // chỉ nhắc 1 lần lúc bot mới vào nhóm: nhóm chỉ nhận báo đơn cũng ở trạng thái này, mọi người trò chuyện thì bot im lặng
+    else if (m.chat.type !== "private" && chat.isNew) after(() => reply(chatId, `Bot đã vào nhóm "${title}". Chủ shop vào trang quản trị để chọn việc cho nhóm này:\n• Nhận báo đơn hàng: mục Báo đơn, tick tên nhóm.\n• Up ảnh giày, cập nhật kho: mục Telegram, bấm "Cho phép".`));
     return Response.json({ ok: true });
   }
 

@@ -10,11 +10,11 @@ export type OrderRow = {
 };
 
 /** Cài đặt lấy từ bảng notify_settings (database gửi kèm mỗi lần). */
-export type NotifyTargets = { email_to: string[] };
+export type NotifyTargets = { email_to: string[]; tg_to: number[] };
 
 export type Message = { subject: string; text: string; html: string };
 
-/** Một kênh báo (Email, sau này Telegram, Zalo…). Thêm kênh mới = viết 1 file theo mẫu này rồi gắn vào channels trong index.ts. */
+/** Một kênh báo (Email, Telegram, sau này Zalo…). Thêm kênh mới = viết 1 file theo mẫu này rồi gắn vào channels trong index.ts. */
 export type Channel = {
   name: string;
   /** Kênh đã được cài đủ (có mật khẩu, có người nhận) chưa. */

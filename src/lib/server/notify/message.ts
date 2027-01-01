@@ -4,7 +4,7 @@ import { vnd, fmtSize } from "@/lib/format";
 import type { Message, NotifyEvent, OrderRow } from "./types";
 
 const DELIVERY = { ship: "Giao tận nơi", pickup: "Lấy tại shop", sameday: "Giao trong ngày" } as const;
-const TITLE: Record<NotifyEvent, string> = { paid: "💰 Đơn đã thanh toán", new: "🆕 Đơn mới", test: "🧪 Mail thử báo đơn" };
+const TITLE: Record<NotifyEvent, string> = { paid: "💰 Đơn đã thanh toán", new: "🆕 Đơn mới, chờ chuyển khoản", test: "🧪 Tin thử báo đơn" };
 
 const esc = (s: string) => s.replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]!);
 const date = (iso: string) => new Date(iso).toLocaleString("vi-VN", { timeZone: "Asia/Ho_Chi_Minh", hour: "2-digit", minute: "2-digit", day: "2-digit", month: "2-digit", year: "numeric" });
@@ -15,7 +15,8 @@ export function buildMessage(event: NotifyEvent, o: OrderRow, baseUrl: string): 
     ["Mã đơn", o.order_no],
     ["Giày", `${o.product_code} · ${o.product_name}${o.size_eu ? ` · size ${fmtSize(Number(o.size_eu))}` : ""}`],
     ["Giá giày", vnd(o.price)],
-    ["Đã chuyển", o.paid_amount ? vnd(o.paid_amount) : `${vnd(o.amount)} (${o.pay_type === "deposit" ? "đặt cọc" : "trả đủ"})`],
+    event === "new" ? ["Cần chuyển", `${vnd(o.amount)} (${o.pay_type === "deposit" ? "đặt cọc" : "trả đủ"})`]
+      : ["Đã chuyển", o.paid_amount ? vnd(o.paid_amount) : `${vnd(o.amount)} (${o.pay_type === "deposit" ? "đặt cọc" : "trả đủ"})`],
     ["Khách", o.customer_name],
     ["SĐT", o.phone],
     ["Nhận hàng", DELIVERY[o.delivery] ?? o.delivery],
@@ -26,7 +27,7 @@ export function buildMessage(event: NotifyEvent, o: OrderRow, baseUrl: string): 
   if (o.transfer_content) rows.push(["Nội dung CK", o.transfer_content]);
   rows.push(["Lúc đặt", date(o.created_at)]);
 
-  const admin = `${baseUrl}/admin`;
+  const admin = `${baseUrl}/admin?muc=orders`;
   const subject = `${TITLE[event]} ${o.order_no} · ${o.product_code} · ${o.customer_name}`;
   const text = [`${TITLE[event]} — ${site.name}`, "", ...rows.map(([k, v]) => `${k}: ${v}`), "", `Mở trang quản trị: ${admin}`].join("\n");
   const html = `<div style="font-family:Arial,sans-serif;max-width:520px;color:#1a1a1a">
