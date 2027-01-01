@@ -98,7 +98,7 @@ export function Checkout({ p, t, onClose }: { p: Product; t: Dict; onClose: () =
 
   async function showQr(o: Placed) {
     const payload = vietQrPayload({ bin: payment.bin, account: payment.account, service: payment.service, amount: o.amount, content: o.transfer_content });
-    setQr(await QRCode.toDataURL(payload, { width: 560, margin: 1, errorCorrectionLevel: "M" }));
+    setQr(await QRCode.toDataURL(payload, { width: 720, margin: 2, errorCorrectionLevel: "M" }));
     const t0 = Date.now();
     setNow(t0);
     setDeadline(t0 + payment.lockMinutes * 60_000);
@@ -237,7 +237,7 @@ export function Checkout({ p, t, onClose }: { p: Product; t: Dict; onClose: () =
         {step === 3 && (
           <div className="co__body co__pay">
             {/* Khung hổ của shop; mã QR động (có sẵn số tiền + nội dung) đặt vào miệng hổ */}
-            <TigerQr qr={qr} expired={left === 0} />
+            <TigerQr qr={qr} caption={`${payment.bankName} · VietQR`} expired={left === 0} />
             {left > 0
               ? <p className="co__timer">{c.timer} <b>{mm}:{ss}</b></p>
               : <p className="co__err">{c.expired} <button className="link-btn" onClick={makeQr} disabled={busy}>{c.renew}</button></p>}
@@ -245,8 +245,9 @@ export function Checkout({ p, t, onClose }: { p: Product; t: Dict; onClose: () =
             <dl className="co__money">
               <dt>{c.orderNo}</dt><dd><b>{order?.order_no}</b></dd>
               <dt>{c.amount}</dt><dd className="big">{vnd(order?.amount ?? payNow)}</dd>
-              <dt>{c.content}</dt><dd><code>{content}</code></dd>
+              <dt>{c.content}</dt><dd><code>{content}</code><CopyBtn text={content} t={t} /></dd>
               <dt>{c.bank}</dt><dd>{payment.bankName}</dd>
+              {/^\d+$/.test(payment.account) && <><dt>{c.account}</dt><dd>{payment.account}<CopyBtn text={payment.account} t={t} /></dd></>}
               <dt>{c.holder}</dt><dd>{payment.accountName || c.notSet}</dd>
             </dl>
             <p className="co__hint">{c.qrHint}</p>
@@ -273,6 +274,15 @@ export function Checkout({ p, t, onClose }: { p: Product; t: Dict; onClose: () =
         )}
       </div>
     </div>
+  );
+}
+
+function CopyBtn({ text, t }: { text: string; t: Dict }) {
+  const [ok, setOk] = useState(false);
+  return (
+    <button type="button" className="co__copy" onClick={async () => {
+      try { await navigator.clipboard.writeText(text); setOk(true); setTimeout(() => setOk(false), 2000); } catch {}
+    }}>{ok ? t.product.copied : t.product.copy}</button>
   );
 }
 

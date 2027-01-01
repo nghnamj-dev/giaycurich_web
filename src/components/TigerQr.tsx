@@ -15,7 +15,7 @@ export function preloadTiger() {
 
 // Hổ há miệng (đã xóa mã QR tĩnh của shop) → há xong thì hiện mã QR động
 // (đúng số tiền + nội dung đơn) vào giữa miệng.
-export function TigerQr({ qr, expired }: { qr: string; expired: boolean }) {
+export function TigerQr({ qr, caption, expired }: { qr: string; caption: string; expired: boolean }) {
   const [src, setSrc] = useState("");
   const [open, setOpen] = useState(false);
 
@@ -43,8 +43,13 @@ export function TigerQr({ qr, expired }: { qr: string; expired: boolean }) {
     <div className={`co__qr ${open ? "is-open" : ""} ${expired ? "is-expired" : ""}`}>
       {/* eslint-disable-next-line @next/next/no-img-element */}
       <img className="co__qrFrame" src={src || CLOSED} alt="" width={540} height={760} />
-      {/* eslint-disable-next-line @next/next/no-img-element */}
-      {qr && <img className="co__qrCode" src={qr} alt="VietQR" width={280} height={280} />}
+      {qr && (
+        <div className="co__qrPanel">
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img className="co__qrCode" src={qr} alt="VietQR" width={280} height={280} />
+          <span>{caption}</span>
+        </div>
+      )}
     </div>
   );
 }
