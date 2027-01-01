@@ -2,7 +2,7 @@
  * THÔNG TIN NHẬN TIỀN (VietQR).
  * Đổi tài khoản nhận tiền trên web: sửa dòng ACTIVE bên dưới.
  *  - vcb: lấy từ mã QR Vietcombank in sẵn của shop (đọc tự động, KHÔNG tự bịa).
- *  - mb:  chạy thử SePay. Chủ shop gửi số tài khoản + tên chủ tài khoản thì điền vào đây.
+ *  - mb:  chạy thử SePay, số và tên do chủ shop gửi 1/1/2027.
  * CHỈ đổi sang "mb" khi SePay đã báo được tiền MB về web (xem /api/sepay), để không có khoản tiền nào bị sót.
  */
 type Account = { bankName: string; bin: string; account: string; service: string; accountName: string };
@@ -18,9 +18,9 @@ const accounts: Record<"vcb" | "mb", Account> = {
   mb: {
     bankName: "MB Bank",
     bin: "970422", // mã NAPAS của MB
-    account: "", // chờ chủ shop gửi
+    account: "50399111",
     service: "QRIBFTTA",
-    accountName: "", // chờ chủ shop gửi
+    accountName: "Giay Cu Rich", // tên chủ shop muốn hiện trên web
   },
 };
 
