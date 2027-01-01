@@ -167,7 +167,7 @@ button { cursor: pointer; }
 /* ===== Đặt mua + VietQR ===== */
 .co { position: fixed; inset: 0; z-index: 120; display: flex; align-items: flex-end; justify-content: center; }
 .co__backdrop { position: absolute; inset: 0; background: rgba(22,26,22,.55); }
-.co__panel { position: relative; width: 100%; max-width: 560px; max-height: 94vh; overflow-y: auto; background: var(--off); border: 2px solid var(--ink); border-bottom: 0; border-radius: 22px 22px 0 0; box-shadow: var(--shadow-lg); padding: 16px 18px calc(20px + env(safe-area-inset-bottom)); animation: coUp .28s cubic-bezier(.2,.8,.2,1); }
+.co__panel { position: relative; width: 100%; max-width: 560px; max-height: 94vh; overflow: hidden auto; background: var(--off); border: 2px solid var(--ink); border-bottom: 0; border-radius: 22px 22px 0 0; box-shadow: var(--shadow-lg); padding: 16px 18px calc(20px + env(safe-area-inset-bottom)); animation: coUp .28s cubic-bezier(.2,.8,.2,1); }
 @keyframes coUp { from { transform: translateY(40px); opacity: 0; } }
 .co__head { display: flex; align-items: center; gap: 10px; margin-bottom: 12px; }
 .co__head .x { margin-left: auto; width: 40px; height: 40px; border-radius: 50%; border: 2px solid var(--ink); background: var(--paper); font-size: 22px; line-height: 1; cursor: pointer; flex: none; }
@@ -205,11 +205,12 @@ button { cursor: pointer; }
 .co__money dd.big { color: var(--sage-dark); }
 .co__money code { font-size: 16px; background: var(--sage-soft); border: 1.5px solid var(--ink); border-radius: 6px; padding: 1px 8px; }
 .co__pay { align-items: stretch; }
-.co__qr { position: relative; align-self: center; width: min(430px, calc(100% + 36px)); margin-inline: -18px; filter: drop-shadow(4px 6px 0 rgba(0,0,0,.18)); }
+.co__qr { position: relative; align-self: center; width: min(470px, calc(100% + 60px)); margin-inline: -30px; filter: drop-shadow(4px 6px 0 rgba(0,0,0,.18)); }
 .co__qrFrame { width: 100%; height: auto; aspect-ratio: 540 / 760; display: block; }
-/* Ô trắng trong miệng hổ: mã QR + tên ngân hàng, che luôn dòng chữ ngân hàng cũ in sẵn trong hình */
-.co__qrPanel { position: absolute; left: 24.5%; top: 40%; width: 51%; height: 41%; display: flex; flex-direction: column; align-items: center; gap: 3px; background: #fff; border-radius: 8px; color: #111; text-align: center; font-size: 11px; line-height: 1.2; font-weight: 700; opacity: 0; transform: scale(.85); transition: opacity .3s, transform .3s; }
-.co__qrCode { width: 100%; height: auto; display: block; }
+/* Mã QR (nền #f8f8f8, trùng màu lòng miệng nên không thấy viền) + tên ngân hàng, nằm gọn giữa hàm răng trên và răng dưới của hổ.
+   Lòng miệng trong hình đã được làm trắng, là khoảng trống quanh mã: đừng nới rộng hơn 44%. */
+.co__qrPanel { position: absolute; left: 28.2%; top: 42.2%; width: 43.6%; display: flex; flex-direction: column; align-items: center; gap: 7px; color: #111; text-align: center; font-size: 11px; line-height: 1.2; font-weight: 700; opacity: 0; transform: scale(.85); transition: opacity .3s, transform .3s; }
+.co__qrCode { width: 100%; height: auto; display: block; image-rendering: pixelated; }
 .co__copy { margin-left: 6px; padding: 2px 8px; border: 1.5px solid var(--ink); border-radius: 6px; background: var(--paper); font: inherit; font-size: 12px; cursor: pointer; }
 .co__qr.is-open .co__qrPanel { opacity: 1; transform: none; }
 .co__qr.is-open.is-expired .co__qrPanel { opacity: .15; filter: blur(2px); }
