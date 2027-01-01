@@ -23,7 +23,7 @@ const vi = {
     "100% chính hãng",
     "Hàng mới mỗi tuần",
     "Ship đồng giá 25k toàn quốc",
-    "Cọc 100k giữ giày đến 1 tháng",
+    "Cọc từ 100k giữ giày đến 1 tháng",
   ],
   hero: {
     eyebrow: "Giày 2hand chính hãng · Sài Gòn",
@@ -96,7 +96,7 @@ const vi = {
       ],
       [
         "Đặt hàng, chuyển khoản",
-        "Cọc 100k hoặc thanh toán toàn bộ bằng mã QR. Muốn giữ giày thì giữ được tối đa 1 tháng.",
+        "Cọc từ 100k hoặc thanh toán toàn bộ bằng mã QR. Muốn giữ giày thì giữ được tối đa 1 tháng.",
       ],
       [
         "Nhận giày",
@@ -146,7 +146,9 @@ const vi = {
     sameday: "Giao trong ngày", samedayNote: "Shop nhắn báo phí sau",
     province: "Tỉnh / Thành phố", ward: "Phường / Xã", street: "Số nhà, tên đường",
     note: "Ghi chú (không bắt buộc)", pay: "Thanh toán",
-    deposit: "Cọc 100k", depositNote: "Phần còn lại trả khi nhận giày",
+    deposit: "Đặt cọc", depositNote: "Từ 100k, phần còn lại trả khi nhận giày",
+    depositAmount: "Số tiền cọc", depositHint: "Tối thiểu {min}, bạn muốn cọc nhiều hơn cũng được",
+    errDepositMin: "Tiền cọc tối thiểu {min} nhé", errDepositMax: "Tiền cọc đang lớn hơn tổng đơn {total}, bạn nhập lại nhé",
     full: "Trả đủ", fullNote: "Chuyển khoản toàn bộ",
     next: "Tiếp tục", back: "Quay lại", confirm: "Xác nhận, lấy mã QR", close: "Đóng",
     shoe: "Giày", shipFee: "Phí giao", free: "Miễn phí", later: "Báo sau",
@@ -217,7 +219,7 @@ const vi = {
     ship: "Giao tận nơi", pickup: "Lấy tại shop", sameday: "Giao trong ngày",
     status: {
       pending: "Chờ thanh toán", pendingOld: "Chưa nhận được thanh toán",
-      paid: "Đã thanh toán · đang chuẩn bị", holding: "Shop đang giữ giày", done: "Hoàn tất", cancelled: "Đã huỷ",
+      paid: "Đã thanh toán · đang chuẩn bị", paidDeposit: "Đã cọc · đang chuẩn bị", holding: "Shop đang giữ giày", done: "Hoàn tất", cancelled: "Đã huỷ",
     },
     tracking: "Mã vận đơn", copy: "Copy", copied: "Đã copy ✓",
     trackOpen: "Xem hành trình trên {carrier}",
@@ -253,7 +255,7 @@ const en: Dict = {
     "100% authentic",
     "New drops every week",
     "25k flat shipping nationwide",
-    "Hold a pair for up to 1 month with a 100k deposit",
+    "Hold a pair for up to 1 month with a deposit from 100k",
   ],
   hero: {
     eyebrow: "Authentic pre-loved shoes · Saigon",
@@ -321,7 +323,7 @@ const en: Dict = {
       ],
       [
         "Order & transfer",
-        "Pay a 100k deposit or the full amount by QR. You can also hold a pair for up to 1 month.",
+        "Pay a deposit (from 100k) or the full amount by QR. You can also hold a pair for up to 1 month.",
       ],
       [
         "Get your shoes",
@@ -371,7 +373,9 @@ const en: Dict = {
     sameday: "Same-day delivery", samedayNote: "We'll message you the fee",
     province: "Province / City", ward: "Ward / Commune", street: "House number, street",
     note: "Note (optional)", pay: "Payment",
-    deposit: "100k deposit", depositNote: "Pay the rest on delivery",
+    deposit: "Deposit", depositNote: "From 100k, pay the rest on delivery",
+    depositAmount: "Deposit amount", depositHint: "Minimum {min}, you can pay more if you like",
+    errDepositMin: "The minimum deposit is {min}", errDepositMax: "That is more than the order total of {total}, please enter a lower amount",
     full: "Pay in full", fullNote: "Transfer the full amount",
     next: "Continue", back: "Back", confirm: "Confirm & get QR", close: "Close",
     shoe: "Shoes", shipFee: "Delivery", free: "Free", later: "TBD",
@@ -442,7 +446,7 @@ const en: Dict = {
     ship: "Ship to me", pickup: "Pick up in store", sameday: "Same-day delivery",
     status: {
       pending: "Waiting for payment", pendingOld: "Payment not received",
-      paid: "Paid · preparing", holding: "We're holding your pair", done: "Completed", cancelled: "Cancelled",
+      paid: "Paid · preparing", paidDeposit: "Deposit paid · preparing", holding: "We're holding your pair", done: "Completed", cancelled: "Cancelled",
     },
     tracking: "Tracking number", copy: "Copy", copied: "Copied ✓",
     trackOpen: "Track on {carrier}",
