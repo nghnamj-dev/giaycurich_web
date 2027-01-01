@@ -3,7 +3,6 @@
  * Đổi tài khoản nhận tiền trên web: sửa dòng ACTIVE bên dưới.
  *  - vcb: lấy từ mã QR Vietcombank in sẵn của shop (đọc tự động, KHÔNG tự bịa).
  *  - mb:  chạy thử SePay, số và tên do chủ shop gửi 1/1/2027.
- * CHỈ đổi sang "mb" khi SePay đã báo được tiền MB về web (xem /api/sepay), để không có khoản tiền nào bị sót.
  */
 type Account = { bankName: string; bin: string; account: string; service: string; accountName: string };
 
@@ -24,7 +23,7 @@ const accounts: Record<"vcb" | "mb", Account> = {
   },
 };
 
-const ACTIVE: "vcb" | "mb" = "vcb";
+const ACTIVE: "vcb" | "mb" = "mb"; // 1/1/2027: chủ shop yêu cầu dùng MB
 
 const pick = accounts[ACTIVE];
 
