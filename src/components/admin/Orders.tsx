@@ -129,6 +129,8 @@ export function Orders({ role, onStatus }: { role: Role; onStatus?: () => void }
             <header>
               <b>{o.order_no}</b>
               <span className="adm-tag">{STATUS[o.status].label}</span>
+              {o.admin_note?.includes("CẦN HOÀN TIỀN") && <span className="adm-tag adm-tag--red">Cần hoàn tiền</span>}
+              {o.status === "pending" && o.admin_note?.includes("CHUYỂN THIẾU") && <span className="adm-tag adm-tag--red">Chuyển thiếu</span>}
               {isOverdue(o) && <span className="adm-tag adm-tag--red">Quá hạn lấy {d(o.pickup_date!)}</span>}
               <time>{dt(o.created_at)}</time>
             </header>
