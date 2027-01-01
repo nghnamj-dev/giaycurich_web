@@ -50,11 +50,14 @@
 .adm-search { flex: 1 1 220px; max-width: 360px; }
 .adm-chips { display: flex; gap: 6px; flex-wrap: wrap; margin-bottom: 12px; }
 .adm-chips button { padding: 5px 12px; font-size: 14px; }
+.adm-chips button.is-red { background: #fde3e0; color: var(--sold); border-color: var(--sold); }
+.adm-chips button.is-red.is-on { background: var(--sold); color: #fff; }
 .adm-orders { display: grid; gap: 12px; }
 .adm-order { background: #fff; border: 2px solid var(--ink); border-radius: 14px; padding: 12px 14px; display: grid; gap: 8px; }
 .adm-order.is-pending { border-left: 8px solid var(--warn); }
 .adm-order.is-paid { border-left: 8px solid var(--sage); }
 .adm-order.is-cancelled { opacity: .6; }
+.adm-order.is-issue { border-left: 8px solid var(--sold); opacity: 1; }
 .adm-order.is-overdue { border-left: 8px solid var(--sold); }
 .adm-order header { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
 .adm-order header b { font-size: 18px; }
