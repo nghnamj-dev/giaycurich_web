@@ -80,10 +80,10 @@ export function OrderLookup({ t, lang }: { t: Dict; lang: Locale }) {
           </div>
           {rows.map((o) => {
             const old = o.status === "pending" && checkedAt - new Date(o.created_at).getTime() > PENDING_OLD_MIN * 60000;
-            const st = old ? c.status.pendingOld : c.status[o.status];
             const total = o.price + (o.shipping_fee || 0);
             const paid = paidOf(o);
             const remain = Math.max(0, total - paid);
+            const st = old ? c.status.pendingOld : o.status === "paid" && remain > 0 ? c.status.paidDeposit : c.status[o.status];
             const done = o.status === "done" || o.status === "cancelled";
             return (
               <article key={o.order_no} className={`lk__card lk__card--${old ? "old" : o.status}`}>
