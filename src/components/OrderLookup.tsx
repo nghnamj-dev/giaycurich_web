@@ -19,6 +19,12 @@ type Row = {
 
 export const LAST_ORDER_KEY = "gcr_last_order";
 const clean = (s: string) => s.replace(/[\s.]/g, "");
+/**
+ * Số tiền đã nhận. Chỉ SePay mới ghi paid_amount; shop xác nhận tay trong /admin thì chỉ đổi trạng thái (paid_amount vẫn 0),
+ * nên đơn đã xác nhận được tính là đã nhận ít nhất `amount` (số phải chuyển: cọc hoặc trả đủ).
+ * Không ghi ngược vào paid_amount, vì SePay báo tiền về sau sẽ cộng thêm thành gấp đôi.
+ */
+const paidOf = (o: Row) => o.status === "paid" || o.status === "holding" || o.status === "done" ? Math.max(o.paid_amount || 0, o.amount) : o.paid_amount || 0;
 const PENDING_OLD_MIN = 30; // đơn chờ thanh toán quá 30 phút → "chưa nhận được thanh toán"
 
 export function OrderLookup({ t, lang }: { t: Dict; lang: Locale }) {
@@ -76,7 +82,8 @@ export function OrderLookup({ t, lang }: { t: Dict; lang: Locale }) {
             const old = o.status === "pending" && checkedAt - new Date(o.created_at).getTime() > PENDING_OLD_MIN * 60000;
             const st = old ? c.status.pendingOld : c.status[o.status];
             const total = o.price + (o.shipping_fee || 0);
-            const remain = Math.max(0, total - (o.paid_amount || 0));
+            const paid = paidOf(o);
+            const remain = Math.max(0, total - paid);
             const done = o.status === "done" || o.status === "cancelled";
             return (
               <article key={o.order_no} className={`lk__card lk__card--${old ? "old" : o.status}`}>
@@ -98,7 +105,7 @@ export function OrderLookup({ t, lang }: { t: Dict; lang: Locale }) {
                   <dt>{c.shoe}</dt><dd>{vnd(o.price)}</dd>
                   <dt>{c.shipFee}</dt><dd>{o.delivery === "ship" ? vnd(o.shipping_fee) : o.delivery === "sameday" ? c.later : c.free}</dd>
                   <dt>{c.total}</dt><dd>{vnd(total)}</dd>
-                  <dt>{c.paid}</dt><dd>{vnd(o.paid_amount || 0)}</dd>
+                  <dt>{c.paid}</dt><dd>{vnd(paid)}</dd>
                   {!done && remain > 0 && <><dt>{c.remain}</dt><dd>{vnd(remain)}</dd></>}
                   <dt>{c.receive}</dt>
                   <dd>{c[o.delivery]}{o.delivery === "pickup" && o.pickup_date ? <small> · {c.pickupOn} {o.pickup_date.split("-").reverse().join("/")}</small>
