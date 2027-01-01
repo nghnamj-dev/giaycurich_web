@@ -22,9 +22,9 @@ export const STATUS: Record<Status, { label: string; hint: string }> = {
   cancelled: { label: "Hủy", hint: "Giày mở bán lại" },
 };
 const DELIVERY = { ship: "Giao tận nơi (25k)", pickup: "Lấy tại shop", sameday: "Giao trong ngày" };
-const FILTERS: { k: "open" | "overdue" | Status | "all"; label: string }[] = [
-  { k: "open", label: "Cần xử lý" }, { k: "overdue", label: "Giữ quá hạn" }, { k: "pending", label: "Chờ CK" },
-  { k: "paid", label: "Chờ giao" }, { k: "holding", label: "Đang giữ" }, { k: "done", label: "Hoàn tất" },
+const FILTERS: { k: "issue" | "overdue" | Status | "all"; label: string }[] = [
+  { k: "issue", label: "Có vấn đề" }, { k: "paid", label: "Chờ giao" }, { k: "overdue", label: "Giữ quá hạn" },
+  { k: "pending", label: "Chờ CK" }, { k: "holding", label: "Đang giữ" }, { k: "done", label: "Hoàn tất" },
   { k: "cancelled", label: "Hủy" }, { k: "all", label: "Tất cả" },
 ];
 
@@ -35,6 +35,10 @@ const dt = (iso: string) => {
 };
 const d = (iso: string) => iso.split("-").reverse().join("/");
 const isOverdue = (o: Order) => o.status === "holding" && !!o.pickup_date && o.pickup_date < today();
+/* SePay ghi các chữ này vào admin_note (hàm apply_bank_tx). Đơn chuyển thiếu mà bị hủy thì số tiền đã nhận cũng phải hoàn. */
+const isShort = (o: Order) => o.status === "pending" && !!o.admin_note?.includes("CHUYỂN THIẾU");
+const needsRefund = (o: Order) => !!o.admin_note?.includes("CẦN HOÀN TIỀN") || (o.status === "cancelled" && !!o.admin_note?.includes("CHUYỂN THIẾU"));
+const hasIssue = (o: Order) => isShort(o) || needsRefund(o);
 const addr = (o: Order) => [o.street, o.ward, o.province].filter(Boolean).join(", ");
 
 /** Đoạn chữ để dán vào KiotViet / Zalo */
@@ -55,7 +59,7 @@ export function orderText(o: Order) {
 
 export function Orders({ role, onStatus }: { role: Role; onStatus?: () => void }) {
   const [list, setList] = useState<Order[]>([]);
-  const [filter, setFilter] = useState<(typeof FILTERS)[number]["k"]>("open");
+  const [filter, setFilter] = useState<(typeof FILTERS)[number]["k"]>("paid");
   const [q, setQ] = useState("");
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState("");
@@ -64,7 +68,10 @@ export function Orders({ role, onStatus }: { role: Role; onStatus?: () => void }
   const load = useCallback(async () => {
     setBusy(true);
     const { data, error } = await sb().from("orders").select("*").order("created_at", { ascending: false }).limit(500);
-    if (error) setMsg(`Lỗi tải đơn: ${error.message}`); else setList(data as Order[]);
+    if (error) setMsg(`Lỗi tải đơn: ${error.message}`); else {
+      setList(data as Order[]);
+      if (!(data as Order[]).some(hasIssue)) setFilter((f) => (f === "issue" ? "paid" : f)); // ô "Có vấn đề" vừa trống thì ẩn, về Chờ giao
+    }
     setBusy(false);
     const codes = [...new Set(((data ?? []) as Order[]).map((o) => o.product_code))];
     if (!codes.length) return;
@@ -79,12 +86,13 @@ export function Orders({ role, onStatus }: { role: Role; onStatus?: () => void }
     return list.filter((o) => {
       if (s && !`${o.order_no}${o.phone}${o.product_code}${o.customer_name}`.toLowerCase().replace(/\s/g, "").includes(s)) return false;
       if (filter === "all") return true;
-      if (filter === "open") return o.status === "pending" || o.status === "paid" || isOverdue(o);
+      if (filter === "issue") return hasIssue(o);
       if (filter === "overdue") return isOverdue(o);
       return o.status === filter;
     });
   }, [list, filter, q]);
   const overdue = list.filter(isOverdue).length;
+  const issues = list.filter(hasIssue).length;
 
   async function setStatus(o: Order, status: Status) {
     if (status === o.status) return;
@@ -94,6 +102,16 @@ export function Orders({ role, onStatus }: { role: Role; onStatus?: () => void }
   }
   async function saveNote(o: Order, admin_note: string) {
     await sb().from("orders").update({ admin_note }).eq("id", o.id);
+    load(); // nhãn đỏ và ô "Có vấn đề" đọc từ ghi chú này
+  }
+  async function markRefunded(o: Order) {
+    if (!confirm(`Đã chuyển trả tiền cho khách của đơn ${o.order_no}?`)) return;
+    const admin_note = o.admin_note!.replaceAll("CẦN HOÀN TIỀN", "ĐÃ HOÀN TIỀN").replaceAll("CHUYỂN THIẾU", "ĐÃ HOÀN TIỀN chuyển thiếu");
+    // chỉ ghi khi ghi chú chưa đổi, để không đè lên khoản tiền SePay vừa báo thêm
+    const { data, error } = await sb().from("orders").update({ admin_note }).eq("id", o.id).eq("admin_note", o.admin_note!).select("id");
+    if (error) setMsg(`Chưa lưu được: ${error.message}`);
+    else setMsg(data.length ? `${o.order_no}: đã ghi là hoàn tiền xong` : `${o.order_no} vừa có thay đổi, xem lại rồi bấm lần nữa`);
+    load();
   }
   async function saveTracking(o: Order, raw: string) {
     const tracking_no = raw.trim() || null;
@@ -115,9 +133,9 @@ export function Orders({ role, onStatus }: { role: Role; onStatus?: () => void }
         <button className="adm-btn adm-btn--ghost" onClick={load} disabled={busy}>{busy ? "Đang tải…" : "Tải lại"}</button>
       </div>
       <div className="adm-chips">
-        {FILTERS.map((f) => (
-          <button key={f.k} className={filter === f.k ? "is-on" : ""} onClick={() => setFilter(f.k)}>
-            {f.label}{f.k === "overdue" && overdue > 0 ? ` (${overdue})` : ""}
+        {FILTERS.filter((f) => f.k !== "issue" || issues > 0).map((f) => (
+          <button key={f.k} className={`${f.k === "issue" ? "is-red" : ""} ${filter === f.k ? "is-on" : ""}`} onClick={() => setFilter(f.k)}>
+            {f.label}{f.k === "overdue" && overdue > 0 ? ` (${overdue})` : f.k === "issue" ? ` (${issues})` : ""}
           </button>
         ))}
       </div>
@@ -125,12 +143,12 @@ export function Orders({ role, onStatus }: { role: Role; onStatus?: () => void }
       {shown.length === 0 && <p className="adm-empty">Không có đơn nào ở mục này.</p>}
       <div className="adm-orders">
         {shown.map((o) => (
-          <article key={o.id} className={`adm-order is-${o.status} ${isOverdue(o) ? "is-overdue" : ""}`}>
+          <article key={o.id} className={`adm-order is-${o.status} ${isOverdue(o) ? "is-overdue" : ""} ${hasIssue(o) ? "is-issue" : ""}`}>
             <header>
               <b>{o.order_no}</b>
               <span className="adm-tag">{STATUS[o.status].label}</span>
-              {o.admin_note?.includes("CẦN HOÀN TIỀN") && <span className="adm-tag adm-tag--red">Cần hoàn tiền</span>}
-              {o.status === "pending" && o.admin_note?.includes("CHUYỂN THIẾU") && <span className="adm-tag adm-tag--red">Chuyển thiếu</span>}
+              {needsRefund(o) && <span className="adm-tag adm-tag--red">Cần hoàn tiền</span>}
+              {isShort(o) && <span className="adm-tag adm-tag--red">Chuyển thiếu</span>}
               {isOverdue(o) && <span className="adm-tag adm-tag--red">Quá hạn lấy {d(o.pickup_date!)}</span>}
               <time>{dt(o.created_at)}</time>
             </header>
@@ -154,6 +172,7 @@ export function Orders({ role, onStatus }: { role: Role; onStatus?: () => void }
                 {(Object.keys(STATUS) as Status[]).map((s) => <option key={s} value={s}>{STATUS[s].label}</option>)}
               </select>
               <button className="adm-btn" onClick={() => copy(o)}>Copy cho KiotViet</button>
+              {needsRefund(o) && <button className="adm-btn adm-btn--ghost" onClick={() => markRefunded(o)}>Đã hoàn tiền</button>}
             </div>
             {o.delivery !== "pickup" && (
               <label className="adm-track">
@@ -162,7 +181,7 @@ export function Orders({ role, onStatus }: { role: Role; onStatus?: () => void }
                   onBlur={(e) => saveTracking(o, e.target.value)} onKeyDown={(e) => { if (e.key === "Enter") e.currentTarget.blur(); }} />
               </label>
             )}
-            <input className="adm-note-in" placeholder="Ghi chú nội bộ (vd. đã lên đơn KiotViet)" defaultValue={o.admin_note ?? ""} onBlur={(e) => e.target.value !== (o.admin_note ?? "") && saveNote(o, e.target.value)} />
+            <input key={`note-${o.admin_note ?? ""}`} className="adm-note-in" placeholder="Ghi chú nội bộ (vd. đã lên đơn KiotViet)" defaultValue={o.admin_note ?? ""} onBlur={(e) => e.target.value !== (o.admin_note ?? "") && saveNote(o, e.target.value)} />
             {role === "owner" && o.status === "cancelled" && (
               <button className="adm-link adm-link--red" onClick={async () => { if (confirm(`Xóa hẳn đơn ${o.order_no}?`)) { await sb().from("orders").delete().eq("id", o.id); load(); } }}>Xóa đơn</button>
             )}
