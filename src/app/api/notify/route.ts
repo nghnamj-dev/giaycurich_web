@@ -1,8 +1,8 @@
 /**
- * Database Supabase gọi vào đây khi đơn đã thanh toán (hoặc chủ shop bấm "Gửi mail thử").
+ * Database Supabase gọi vào đây khi khách đã cọc hoặc trả đủ.
  * Kèm mật khẩu x-notify-secret = biến NOTIFY_SECRET trên Vercel (Supabase giữ bản trong Vault).
  * GET (nhân viên đăng nhập): xem kênh email đã cài đủ chưa.
- * PUT (chủ shop): gửi mail thử tới danh sách email đang lưu, trả kết quả ngay.
+ * PUT (chủ shop): gửi tin thử qua 1 kênh ({ channel: "email" | "telegram" }) tới nơi nhận đang lưu, trả kết quả ngay.
  */
 import { timingSafeEqual } from "node:crypto";
 import { createClient } from "@supabase/supabase-js";
@@ -29,10 +29,11 @@ export async function GET(req: Request) {
 
 export async function POST(req: Request) {
   if (!fromDb(req)) return Response.json({ error: "forbidden" }, { status: 403 });
-  const b = (await req.json().catch(() => null)) as { event?: NotifyEvent; order?: OrderRow; email_to?: string[] } | null;
+  const b = (await req.json().catch(() => null)) as { event?: NotifyEvent; order?: OrderRow; email_to?: string[]; tg_to?: number[] } | null;
   if (!b?.order || !b.event || !["new", "paid", "test"].includes(b.event)) return Response.json({ error: "bad_request" }, { status: 400 });
   const email_to = (b.email_to ?? []).filter((e) => typeof e === "string" && EMAIL_RE.test(e)).slice(0, 10);
-  const results = await notifyOrder(b.event, b.order, { email_to }, new URL(req.url).origin);
+  const tg_to = (b.tg_to ?? []).filter((n) => Number.isSafeInteger(n)).slice(0, 10);
+  const results = await notifyOrder(b.event, b.order, { email_to, tg_to }, new URL(req.url).origin);
   if (results.some((r) => r.error)) console.error("notify failed", results);
   return Response.json({ results });
 }
@@ -49,9 +50,16 @@ export async function PUT(req: Request) {
   if (!own.ok) return Response.json({ error: own.error }, { status: own.status });
   const token = req.headers.get("authorization")!.replace(/^Bearer\s+/i, "");
   const sb = createClient(supabaseConfig.url, supabaseConfig.key, { global: { headers: { Authorization: `Bearer ${token}` } }, auth: { persistSession: false } });
+  const { channel } = (await req.json().catch(() => ({}))) as { channel?: string };
+  if (channel === "telegram") {
+    const { data } = await sb.from("tg_chats").select("chat_id").eq("order_notify", true);
+    const tg_to = (data ?? []).map((c) => c.chat_id as number);
+    if (!tg_to.length) return Response.json({ error: "no_recipients" }, { status: 400 });
+    return Response.json({ results: await notifyOrder("test", SAMPLE, { email_to: [], tg_to }, new URL(req.url).origin) });
+  }
   const { data } = await sb.from("notify_settings").select("email_to").eq("id", 1).maybeSingle();
   const email_to = ((data?.email_to as string[]) ?? []).filter((e) => EMAIL_RE.test(e));
   if (!email_to.length) return Response.json({ error: "no_recipients" }, { status: 400 });
-  const results = await notifyOrder("test", SAMPLE, { email_to }, new URL(req.url).origin);
+  const results = await notifyOrder("test", SAMPLE, { email_to, tg_to: [] }, new URL(req.url).origin);
   return Response.json({ results, email_to });
 }

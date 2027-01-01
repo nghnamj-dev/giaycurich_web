@@ -7,6 +7,14 @@
     {
       "path": "/api/telegram/batch",
       "schedule": "30 20 * * *"
+    },
+    {
+      "path": "/api/telegram/coc",
+      "schedule": "0 2 * * *"
+    },
+    {
+      "path": "/api/telegram/tong-ket",
+      "schedule": "0 15 * * *"
     }
   ]
 }

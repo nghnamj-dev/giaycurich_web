@@ -3,7 +3,7 @@
  * Máy chủ làm lần lượt từng đôi; hết thời gian 1 lần chạy thì tự gọi lần chạy tiếp theo cho tới khi xong.
  */
 import { botDb, botSecret } from "./sb-admin";
-import { reply, tg } from "./telegram";
+import { igReady, reply, tg } from "./telegram";
 import { uploadPair } from "./pair";
 
 const site = () => process.env.NEXT_PUBLIC_SITE_URL || "https://giaycurich-web.vercel.app";
@@ -15,6 +15,10 @@ export async function kickBatch(origin: string) {
   }).catch(() => null); // hết 4 giây thì thôi chờ, máy chủ bên kia vẫn chạy tiếp
 }
 
+/** Ảnh gửi trước, giờ mã đã có trên web → vào hàng đợi up. released = mã vừa chuyển, waiting = mã vẫn chờ file Excel. */
+export const releaseHolds = () => botDb<{ released: string[]; waiting: string[] }>("hold_release")
+  .catch((e) => { console.error("[holds]", (e as Error).message); return { released: [] as string[], waiting: [] as string[] }; });
+
 type Job = { id: number; code: string; file_ids: string[]; pos: number; batch_id: number; chat_id: number; start_msg: number; progress_msg: number | null; total: number };
 type Done = { batch_id: number; chat_id: number; start_msg: number; progress_msg: number | null; total: number; done: number; failed: number; left: number; failed_codes: string[]; finished: boolean };
 
@@ -23,6 +27,7 @@ export async function runBatch(budgetMs: number): Promise<{ processed: number; m
   const t0 = Date.now();
   let processed = 0;
   const notCut = new Map<number, string[]>();
+  await releaseHolds(); // vd. mã vừa được thêm trong /admin
   while (Date.now() - t0 < budgetMs) {
     const { job } = await botDb<{ job: Job | null }>("job_next");
     if (!job) return { processed, more: false };
@@ -46,7 +51,7 @@ export async function runBatch(budgetMs: number): Promise<{ processed: number; m
       await reply(d.chat_id,
         `✅ Xong đợt: đã up ${d.done}/${d.total} đôi lên web, ảnh đầu mỗi đôi đã tách nền${nc.length ? ` (trừ ${nc.join(", ")}: web sẽ tự thử lại)` : ""}.` +
         (d.failed ? `\n⚠️ Up lỗi ${d.failed} đôi: ${d.failed_codes.join(", ")}. Gửi lại riêng từng đôi: 6 ảnh rồi nhắn mã.` : "") +
-        `\n${site()}/vi#kho-giay`, d.start_msg);
+        `\n${site()}/vi#kho-giay${d.done ? igReady(site()) : ""}`, d.start_msg);
     }
   }
   return { processed, more: true };

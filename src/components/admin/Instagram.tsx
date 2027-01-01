@@ -1,8 +1,9 @@
 "use client";
 /**
  * Đăng giày lên Instagram (@giaycurich.sg giày nam, @giaycuxinh.sg giày nữ).
- * Chọn các đôi đã có ảnh → sửa giá nếu cần → web tự chèn giá vào caption mẫu
- * → ghép ảnh bìa vào khung thông tin → đăng carousel (ảnh có khung, ảnh bìa không khung, các ảnh chi tiết).
+ * Đôi vừa có ảnh (bot Telegram up, hoặc up trong /admin) là có sẵn bài trong mục "Chờ duyệt": ảnh bìa đã ghép khung, caption mẫu đã điền.
+ * Bài chờ duyệt không lưu riêng mà dựng thẳng từ thông tin đôi giày, nên đổi giá, đổi ảnh, đổi khung thì bài tự đổi theo, đôi đã bán thì bài tự rút.
+ * Chủ shop bấm duyệt → web lưu ảnh có khung → đăng carousel (ảnh có khung, ảnh bìa không khung, các ảnh chi tiết). Nhân viên chỉ sửa bài và lưu vào hàng chờ.
  * Các bài được đăng lần lượt trong lúc trang này đang mở.
  */
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
@@ -12,11 +13,15 @@ import type { Role } from "./AdminApp";
 import { IgEditor } from "./IgEditor";
 import { FixPhotos } from "./FixPhotos";
 import { IgFrames, mergeFrames } from "./IgFrames";
-import { frameName } from "./frameName";
+import { frameName } from "@/lib/frame-name";
+import { FrameThumb } from "./FrameThumb";
+import { CopyFramed, type CopyItem } from "./CopyFramed";
+import { storagePath } from "./copyPhotos";
 import { DEFAULT_POS, readFrame, removeFramed, saveFramed, slotForSize, type FramePick, type Frames, type FrameText } from "./frames";
 
 type Acc = "men" | "women";
-type Prod = { code: string; name: string; brand: string; gender: "nam" | "nu" | "unisex"; size_eu: number; length_cm: number; price: number; condition_pct: number; images: string[]; status: string; is_sample: boolean };
+type Prod = { code: string; name: string; brand: string; gender: "nam" | "nu" | "unisex"; size_eu: number; length_cm: number; price: number; condition_pct: number; images: string[]; status: string; is_sample: boolean; ig_skipped_at: string | null; published_at: string };
+const PROD_COLS = "code, name, brand, gender, size_eu, length_cm, price, condition_pct, images, status, is_sample, ig_skipped_at, published_at";
 /** photo: ảnh giày đã dùng để ghép khung. Khác ảnh đầu hiện tại của đôi đó → ảnh có khung đã cũ, phải ghép lại. */
 type SavedPick = FramePick & { photo?: string };
 type Post = { id: number; product_code: string; account: Acc; price: number; caption: string; cover: string | null; frame: SavedPick | null; status: "queued" | "posting" | "posted" | "failed"; error: string | null; permalink: string | null; created_at: string; posted_at: string | null };
@@ -26,6 +31,7 @@ type Draft = { on: boolean; price: number; account: Acc; caption?: string; frame
 
 const HANDLE: Record<Acc, string> = { men: "@giaycurich.sg", women: "@giaycuxinh.sg" };
 const TAGS = "{ten} {hang} {size} {cm} {gia} {ma} {domoi}";
+const DONE = "Xong lượt đăng.";
 const GAPS = [[0, "Đăng liền nhau"], [2, "Cách 2 phút"], [5, "Cách 5 phút"], [10, "Cách 10 phút"], [15, "Cách 15 phút"]] as const;
 
 export function fillCaption(tpl: string, p: Prod, price: number) {
@@ -66,7 +72,7 @@ export function Instagram({ role }: { role: Role }) {
   const prods = useMemo(() => all.filter((x) => x.status !== "hidden" && x.images.length > 0), [all]);
   const [posts, setPosts] = useState<Post[]>([]);
   const [draft, setDraft] = useState<Record<string, Draft>>({});
-  const [view, setView] = useState<"todo" | "queue" | "done">("todo");
+  const [view, setView] = useState<"todo" | "queue" | "done" | "gone">("todo");
   const [q, setQ] = useState("");
   const [custom, setCustom] = useState<Partial<Frames>>({});
   const [making, setMaking] = useState("");
@@ -76,8 +82,10 @@ export function Instagram({ role }: { role: Role }) {
   const [log, setLog] = useState<string[]>([]);
   const [msg, setMsg] = useState("");
   const [fix, setFix] = useState("");
+  const [copying, setCopying] = useState<{ items: CopyItem[]; picked: string[] } | null>(null);
   const [editing, setEditing] = useState<{ kind: "draft"; code: string } | { kind: "post"; id: number } | null>(null);
   const stop = useRef(false);
+  const busy = useRef(false);
   const [loadedAt, setLoadedAt] = useState(0);
 
   const loadStatus = useCallback(async () => {
@@ -89,7 +97,7 @@ export function Instagram({ role }: { role: Role }) {
   const load = useCallback(async () => {
     const [s, p, h] = await Promise.all([
       sb().from("ig_settings").select("caption_men, caption_women, frames").eq("id", 1).maybeSingle(),
-      sb().from("products").select("code, name, brand, gender, size_eu, length_cm, price, condition_pct, images, status, is_sample")
+      sb().from("products").select(PROD_COLS)
         .eq("is_sample", false)
         .order("imported_at", { ascending: false, nullsFirst: false }).order("import_row", { ascending: true }).order("published_at", { ascending: false }),
       sb().from("ig_posts").select("*").order("created_at", { ascending: false }).limit(500),
@@ -117,6 +125,13 @@ export function Instagram({ role }: { role: Role }) {
   // eslint-disable-next-line react-hooks/set-state-in-effect -- tải dữ liệu từ máy chủ (bất đồng bộ)
   useEffect(() => { load(); loadStatus(); }, [load, loadStatus]);
 
+  // quay lại trang (vd. vừa xem Telegram) → thấy ngay các đôi mới up
+  useEffect(() => {
+    const back = () => { if (document.visibilityState === "visible" && !running && !editing && !making && !copying) load(); };
+    document.addEventListener("visibilitychange", back);
+    return () => document.removeEventListener("visibilitychange", back);
+  }, [load, running, editing, making, copying]);
+
   const postsBy = useMemo(() => {
     const m = new Map<string, Post[]>();
     for (const p of posts) m.set(p.product_code, [...(m.get(p.product_code) ?? []), p]);
@@ -139,8 +154,10 @@ export function Instagram({ role }: { role: Role }) {
   };
 
   const match = (p: Prod) => !q || `${p.code} ${p.name} ${p.brand}`.toLowerCase().includes(q.toLowerCase());
-  // "Chưa đăng": đôi còn bán, có ảnh, chưa có bài nào (đã đăng / đang chờ) trên Instagram
-  const todo = prods.filter((p) => p.status === "available" && !(postsBy.get(p.code) ?? []).some((x) => x.status !== "failed") && match(p));
+  // "Chờ duyệt": đôi còn bán, có ảnh, chưa có bài nào (đã đăng, đang chờ, hoặc bị lỗi đang nằm trong Hàng chờ)
+  const waiting = prods.filter((p) => p.status === "available" && !postsBy.has(p.code) && match(p));
+  const todo = waiting.filter((p) => !p.ig_skipped_at);
+  const skipped = waiting.filter((p) => p.ig_skipped_at);
   const queue = posts.filter((x) => x.status !== "posted" && (!q || match(prodBy.get(x.product_code) ?? ({ code: x.product_code, name: "", brand: "" } as Prod))));
   const done = posts.filter((x) => x.status === "posted" && (!q || match(prodBy.get(x.product_code) ?? ({ code: x.product_code, name: "", brand: "" } as Prod))));
   const picked = todo.filter((p) => d(p).on);
@@ -157,7 +174,7 @@ export function Instagram({ role }: { role: Role }) {
 
   /** Ảnh đầu của đôi này đã đổi sau khi lưu bài → ghép lại khung bằng ảnh mới trước khi đăng. */
   async function refreshCover(post: Post) {
-    const { data, error } = await sb().from("products").select("code, name, brand, gender, size_eu, length_cm, price, condition_pct, images, status, is_sample").eq("code", post.product_code).maybeSingle();
+    const { data, error } = await sb().from("products").select(PROD_COLS).eq("code", post.product_code).maybeSingle();
     if (error) throw new Error(error.message);
     const p = data as Prod | null;
     if (!p || !stale(post, p.images)) return;
@@ -195,30 +212,47 @@ export function Instagram({ role }: { role: Role }) {
         lines.pop();
       }
     }
-    if (!stop.current) push("Xong lượt đăng.");
+    if (!stop.current) push(DONE);
     setRunning(false);
     loadStatus();
   }
 
-  async function postPicked(queueOnly: boolean) {
-    if (!picked.length) return;
+  /** Duyệt và đăng (hoặc chỉ lưu vào hàng chờ) các đôi trong list. */
+  async function submit(list: Prod[], queueOnly: boolean) {
+    if (!list.length || busy.current) return;
+    busy.current = true; // bấm 2 lần liền không tạo 2 bài
+    try { await submitNow(list, queueOnly); } finally { busy.current = false; }
+  }
+  async function submitNow(list: Prod[], queueOnly: boolean) {
     if (!queueOnly) {
-      const notReady = [...new Set(picked.map((p) => d(p).account).filter((a) => !ready(a)))];
+      const notReady = [...new Set(list.map((p) => d(p).account).filter((a) => !ready(a)))];
       if (notReady.length) { setMsg(`Trang ${notReady.map((a) => HANDLE[a]).join(", ")} chưa kết nối (xem ô Kết nối ở trên). Bạn vẫn lưu được vào Hàng chờ.`); return; }
       for (const a of ["men", "women"] as Acc[]) {
-        const n = picked.filter((p) => d(p).account === a).length, l = left(a);
-        if (n && l != null && n > l && !confirm(`${HANDLE[a]} chỉ còn đăng được ${l} bài qua API trong 24 giờ tới (giới hạn của Instagram), bạn đang chọn ${n} bài. Các bài vượt sẽ báo lỗi và nằm lại Hàng chờ để đăng sau. Tiếp tục?`)) return;
+        const n = list.filter((p) => d(p).account === a).length, l = left(a);
+        if (list.length > 1 && n && l != null && n > l && !confirm(`${HANDLE[a]} chỉ còn đăng được ${l} bài qua API trong 24 giờ tới (giới hạn của Instagram), bạn đang chọn ${n} bài. Các bài vượt sẽ báo lỗi và nằm lại Hàng chờ để đăng sau. Tiếp tục?`)) return;
       }
     }
-    const long = picked.find((p) => captionOf(p).length > 2200);
+    const long = list.find((p) => captionOf(p).length > 2200);
     if (long) { setMsg(`Caption của ${long.code} dài quá 2.200 ký tự, Instagram không nhận.`); return; }
-    if (picked.some((p) => !(d(p).price > 0))) { setMsg("Có đôi chưa nhập giá."); return; }
+    if (list.some((p) => !(d(p).price > 0))) { setMsg("Có đôi chưa nhập giá."); return; }
     setMsg("");
+    // danh sách trên màn hình có thể đã cũ: người khác vừa duyệt, đôi vừa bán, ảnh vừa đổi → không đăng, cho xem lại
+    const codes = list.map((p) => p.code);
+    const [live, dup] = await Promise.all([
+      sb().from("products").select("code, status, images, ig_skipped_at").in("code", codes),
+      sb().from("ig_posts").select("product_code").in("product_code", codes),
+    ]);
+    if (live.error || dup.error) { setMsg(`Không kiểm tra lại được bài: ${(live.error || dup.error)!.message}`); return; }
+    const changed = list.filter((p) => {
+      const now = live.data.find((x) => x.code === p.code);
+      return now?.status !== "available" || !!now.ig_skipped_at || now.images?.[0] !== p.images[0] || dup.data.some((x) => x.product_code === p.code);
+    }).map((p) => p.code);
+    if (changed.length) { await load(); setMsg(`${changed.join(", ")} vừa thay đổi (đã bán, đổi ảnh, đã xóa bài, hoặc đã có người duyệt). Chưa đăng gì, bạn xem lại rồi duyệt nhé.`); return; }
     const rows: Pick<Post, "product_code" | "account" | "price" | "caption" | "cover" | "frame">[] = [];
     const undo = () => removeFramed(rows.map((r) => r.cover));
-    for (const [i, p] of picked.entries()) {
+    for (const [i, p] of list.entries()) {
       const f = pickOf(p);
-      setMaking(`Đang ghép khung ${i + 1}/${picked.length}…`);
+      setMaking(`Đang ghép khung ${i + 1}/${list.length}…`);
       try {
         const cover = f.slot ? await saveFramed(p.code, frames[f.slot], p.images[0], frameText(p, f.name, d(p).price), f) : null;
         rows.push({ product_code: p.code, account: d(p).account, price: d(p).price, caption: captionOf(p), cover, frame: { ...f, photo: p.images[0] } });
@@ -229,7 +263,7 @@ export function Instagram({ role }: { role: Role }) {
     }
     setMaking("");
     if (syncPrice) {
-      for (const p of picked.filter((x) => d(x).price !== x.price)) {
+      for (const p of list.filter((x) => d(x).price !== x.price)) {
         const { error } = await sb().from("products").update({ price: d(p).price, updated_at: new Date().toISOString() }).eq("code", p.code);
         if (error) { setMsg(`Không đổi được giá ${p.code}: ${error.message}`); await undo(); return; }
       }
@@ -238,8 +272,8 @@ export function Instagram({ role }: { role: Role }) {
     if (error) { setMsg(`Không tạo được hàng chờ: ${error.message}`); await undo(); return; }
     const created = (data as Post[]).sort((a, b) => rows.findIndex((r) => r.product_code === a.product_code) - rows.findIndex((r) => r.product_code === b.product_code));
     setPosts((x) => [...created, ...x]);
-    setDraft({});
-    setView("queue");
+    setDraft((x) => Object.fromEntries(Object.entries(x).filter(([code]) => !list.some((p) => p.code === code))));
+    if (queueOnly || list.length > 1) setView("queue");
     if (queueOnly) { setMsg(`Đã lưu ${created.length} đôi vào Hàng chờ. Chưa có gì được đăng lên Instagram.`); load(); return; }
     await runQueue(created);
   }
@@ -272,10 +306,42 @@ export function Instagram({ role }: { role: Role }) {
     if (error) setMsg(error.message); else load();
   }
 
+  /** Bỏ bài khỏi Chờ duyệt (skip) hoặc lấy lại. Chỉ động tới bài Instagram, đôi giày vẫn bán bình thường trên web. */
+  async function setSkip(list: Prod[], skip: boolean) {
+    const codes = list.map((p) => p.code);
+    if (!codes.length) return;
+    if (skip && codes.length > 1 && !confirm(`Xóa ${codes.length} bài khỏi Chờ duyệt?\n\nGiày vẫn còn trên web. Xóa nhầm thì lấy lại ở mục Đã xóa.`)) return;
+    const { data, error } = await sb().from("products").update({ ig_skipped_at: skip ? new Date().toISOString() : null }).in("code", codes).select("code");
+    if (error || !data?.length) { setMsg(`Chưa ${skip ? "xóa" : "lấy lại"} được bài: ${error?.message ?? "không có quyền"}`); return; }
+    setDraft((x) => Object.fromEntries(Object.entries(x).filter(([code]) => !codes.includes(code))));
+    await load();
+    const what = data.length === 1 ? `bài ${data[0].code}` : `${data.length} bài`;
+    setMsg(skip ? `Đã xóa ${what} khỏi Chờ duyệt, giày vẫn còn trên web. Xóa nhầm thì lấy lại ở mục Đã xóa.` : `Đã đưa ${what} về Chờ duyệt.`);
+  }
+
+  /** Mở bảng copy ảnh có khung. codes: các đôi chọn sẵn; để trống thì bảng mở đợt up mới nhất. */
+  function openCopy(codes: string[] = []) {
+    const items = prods.map((p): CopyItem => {
+      const post = postsBy.get(p.code)?.[0]; // posts xếp mới nhất trước
+      const base = { code: p.code, size: Number(p.size_eu), price: post?.price ?? d(p).price, status: p.status, at: p.published_at };
+      const f = post?.frame ? postPick(post, p.images) : pickOf(p);
+      if (!f.slot) return { ...base, path: storagePath(p.images[0]) }; // chủ shop chọn không dùng khung cho đôi này
+      if (post?.cover && !stale(post, p.images)) return { ...base, path: post.cover };
+      return { ...base, make: { frame: frames[f.slot], photo: p.images[0], text: frameText(p, f.name, base.price), adj: { pos: f.pos, zoom: f.zoom } } };
+    });
+    setCopying({ items, picked: codes });
+  }
+
+  /** Duyệt 1 bài ngay trong danh sách. */
+  function approve(p: Prod) {
+    if (confirm(`Đăng ${p.code} lên ${HANDLE[d(p).account]} với giá ${vnd(d(p).price)}?`)) submit([p], false);
+  }
+
   const editDraft = editing?.kind === "draft" ? prodBy.get(editing.code) : undefined;
   const editPost = editing?.kind === "post" ? posts.find((x) => x.id === editing.id) : undefined;
   const editPostProd = editPost && prodBy.get(editPost.product_code);
 
+  const owner = role === "owner";
   const allOn = todo.length > 0 && todo.every((p) => d(p).on);
   const toggleAll = () => setDraft((x) => { const n = { ...x }; for (const p of todo) n[p.code] = { ...d(p), on: !allOn }; return n; });
 
@@ -334,14 +400,17 @@ export function Instagram({ role }: { role: Role }) {
 
       <IgFrames frames={frames} custom={custom} canEdit={role === "owner"} photo={prods[0]?.images[0]} onChange={setCustom} />
 
-      {accs && !anyReady && <p className="adm-msg adm-ig-demo">Chưa kết nối Instagram nên <b>chưa đăng được bài</b>. Bạn vẫn xem thử, sửa caption và lưu bài vào Hàng chờ được; kết nối xong thì vào Hàng chờ bấm đăng.</p>}
-      {msg && <p className="adm-msg">{msg}</p>}
+      {accs && !anyReady && <p className="adm-msg adm-ig-demo">Chưa kết nối Instagram nên <b>chưa đăng được bài</b>. Bạn vẫn xem và sửa bài được; kết nối xong thì bấm duyệt.</p>}
+      {msg && !(view === "todo" && todo.length > 0) && <p className="adm-msg">{msg}</p>}
 
       <div className="adm-chips">
-        <button className={view === "todo" ? "is-on" : ""} onClick={() => setView("todo")}>Chưa đăng ({todo.length})</button>
+        <button className={view === "todo" ? "is-on" : ""} onClick={() => setView("todo")}>Chờ duyệt ({todo.length})</button>
         <button className={view === "queue" ? "is-on" : ""} onClick={() => setView("queue")}>Hàng chờ / lỗi ({queue.length})</button>
         <button className={view === "done" ? "is-on" : ""} onClick={() => setView("done")}>Đã đăng ({done.length})</button>
+        {(skipped.length > 0 || view === "gone") && <button className={view === "gone" ? "is-on" : ""} onClick={() => setView("gone")}>Đã xóa ({skipped.length})</button>}
       </div>
+
+      {prods.length > 0 && <div className="adm-row"><button className="adm-btn adm-btn--ghost" onClick={() => openCopy()}>Copy ảnh có khung theo đợt up</button></div>}
 
       {log.length > 0 && (
         <div className="adm-card">
@@ -353,25 +422,29 @@ export function Instagram({ role }: { role: Role }) {
 
       {view === "todo" && (
         <>
-          {todo.length === 0 ? <p className="adm-empty">Không còn đôi nào chưa đăng. Đôi phải có ảnh và đang còn hàng mới hiện ở đây.</p> : (
+          {todo.length === 0 ? <p className="adm-empty">Không còn bài nào chờ duyệt. Đôi còn hàng vừa có ảnh là bài tự hiện ở đây.</p> : (
             <>
               <div className="adm-row adm-ig-head">
                 <label><input type="checkbox" checked={allOn} onChange={toggleAll} /> Chọn tất cả ({todo.length})</label>
+                <label><input type="checkbox" checked={syncPrice} onChange={(e) => setSyncPrice(e.target.checked)} /> Giá sửa ở đây cũng đổi trên web</label>
               </div>
-              <div className="adm-plist">
+              <p className="adm-note">{owner ? "Mỗi đôi vừa có ảnh là có sẵn 1 bài ở đây. Chỉ khi bạn bấm duyệt thì bài mới lên Instagram." : "Bạn sửa bài và lưu vào hàng chờ được, chủ shop sẽ duyệt đăng."}</p>
+              <div className="adm-ig-grid">
                 {todo.map((p) => {
                   const x = d(p), f = pickOf(p);
                   return (
-                    <article key={p.code} className={`adm-prod adm-ig-row ${x.on ? "is-on" : ""}`}>
-                      <input type="checkbox" checked={x.on} onChange={(e) => setD(p, { on: e.target.checked })} aria-label={`Chọn ${p.code}`} />
-                      {/* eslint-disable-next-line @next/next/no-img-element */}
-                      <img src={p.images[0]} alt="" loading="lazy" />
-                      <div>
-                        <b>{p.code}</b> <small>{p.images.length} ảnh{p.images.length > 10 ? " (bài đăng tối đa 10 ảnh)" : ""}</small>
-                        <p>{p.name}</p>
-                        <small>EU {fmtSize(Number(p.size_eu))} · {fmtSize(Number(p.length_cm))} cm</small>
-                        <small className="adm-ig-frame">{f.slot ? <><i className={`is-${f.slot}`} />{f.slot === "nam" ? "Khung xanh" : "Khung hồng"}: {f.name}</> : "Không dùng khung"}</small>
+                    <article key={p.code} className={`adm-ig-card ${x.on ? "is-on" : ""}`}>
+                      <div className="adm-ig-cardhead">
+                        <label className="adm-ig-pick"><input type="checkbox" checked={x.on} onChange={(e) => setD(p, { on: e.target.checked })} /> <b>{p.code}</b> <small>{Math.min(10, p.images.length + (f.slot ? 1 : 0))} ảnh</small></label>
+                        <button type="button" className="adm-link adm-link--red" aria-label={`Xóa bài ${p.code}`} disabled={running || !!making} onClick={() => setSkip([p], true)}>Xóa</button>
                       </div>
+                      <button type="button" className="adm-ig-thumb" aria-label={`Xem bài ${p.code}`} onClick={() => setEditing({ kind: "draft", code: p.code })}>
+                        {f.slot ? <FrameThumb frame={frames[f.slot]} photo={p.images[0]} text={frameText(p, f.name, x.price)} adj={f} label={`Ảnh đầu có khung của ${p.code}`} />
+                          // eslint-disable-next-line @next/next/no-img-element
+                          : <img src={p.images[0]} alt="" loading="lazy" />}
+                      </button>
+                      <p>{p.name} · EU {fmtSize(Number(p.size_eu))}</p>
+                      <p className="adm-ig-cap">{captionOf(p)}</p>
                       <div className="adm-ig-ctl">
                         <label>Giá (đ)<input type="number" inputMode="numeric" step="1000" value={x.price || ""} onChange={(e) => setPrice(p, Number(e.target.value))} /></label>
                         <label>Trang
@@ -380,19 +453,24 @@ export function Instagram({ role }: { role: Role }) {
                           </select>
                         </label>
                         <button type="button" className="adm-btn adm-btn--ghost" onClick={() => setEditing({ kind: "draft", code: p.code })}>Xem / sửa bài</button>
+                        {owner && <button type="button" className="adm-btn" disabled={running || !!making || !ready(x.account)} onClick={() => approve(p)}>Duyệt & đăng</button>}
                       </div>
                     </article>
                   );
                 })}
               </div>
-              <div className="adm-ig-go">
-                <label><input type="checkbox" checked={syncPrice} onChange={(e) => setSyncPrice(e.target.checked)} /> Giá sửa ở đây cũng đổi trên web</label>
-                <select value={gap} onChange={(e) => setGap(Number(e.target.value))}>{GAPS.map(([v, l]) => <option key={v} value={v}>{l}</option>)}</select>
-                <button className="adm-btn adm-btn--ghost" disabled={!picked.length || running || !!making} onClick={() => postPicked(true)}>{making || `Lưu ${picked.length} đôi vào hàng chờ`}</button>
-                <button className="adm-btn" disabled={!picked.length || running || !!making || !anyReady} onClick={() => postPicked(false)}>
-                  {running ? "Đang đăng…" : `Đăng ${picked.length} đôi lên Instagram`}
-                </button>
-              </div>
+              {(picked.length > 0 || log.length > 0 || msg || making) && <div className="adm-ig-go">
+                {msg && <p className="adm-ig-last" role="status">{msg}</p>}
+                {log.length > 0 && <p className="adm-ig-last" role="status">{log[log.length - 1] === DONE && log.length > 1 ? log[log.length - 2] : log[log.length - 1]}</p>}
+                {owner && picked.length > 1 && <select value={gap} onChange={(e) => setGap(Number(e.target.value))}>{GAPS.map(([v, l]) => <option key={v} value={v}>{l}</option>)}</select>}
+                {making && <p className="adm-ig-last" role="status">{making}</p>}
+                {picked.length > 0 && <><button className="adm-btn adm-btn--ghost adm-ig-copy" disabled={!!making} onClick={() => openCopy(picked.map((p) => p.code))}>{`Copy ${picked.length} ảnh khung`}</button>
+                <button className="adm-btn adm-btn--ghost adm-ig-del" disabled={running || !!making} onClick={() => setSkip(picked, true)}>{`Xóa ${picked.length} bài`}</button>
+                <button className="adm-btn adm-btn--ghost" disabled={running || !!making} onClick={() => submit(picked, true)}>{`Lưu ${picked.length} đôi để sau`}</button>
+                {owner && <button className="adm-btn" disabled={running || !!making || !anyReady} onClick={() => submit(picked, false)}>
+                  {running ? "Đang đăng…" : `Duyệt & đăng ${picked.length} đôi`}
+                </button>}</>}
+              </div>}
             </>
           )}
         </>
@@ -402,11 +480,12 @@ export function Instagram({ role }: { role: Role }) {
         queue.length === 0 ? <p className="adm-empty">Hàng chờ trống.</p> : (
           <>
             <div className="adm-row adm-ig-head">
-              <select value={gap} onChange={(e) => setGap(Number(e.target.value))}>{GAPS.map(([v, l]) => <option key={v} value={v}>{l}</option>)}</select>
+              {!owner && <p className="adm-note">Các bài đã lưu, chờ chủ shop duyệt đăng.</p>}
+              {owner && <><select value={gap} onChange={(e) => setGap(Number(e.target.value))}>{GAPS.map(([v, l]) => <option key={v} value={v}>{l}</option>)}</select>
               <button className="adm-btn" disabled={running || !queue.some((x) => (x.status === "queued" || x.status === "failed") && ready(x.account))}
                 onClick={() => runQueue(queue.filter((x) => (x.status === "queued" || x.status === "failed") && ready(x.account)).reverse())}>
-                {running ? "Đang đăng…" : "Đăng các bài trong hàng chờ"}
-              </button>
+                {running ? "Đang đăng…" : "Duyệt & đăng các bài trong hàng chờ"}
+              </button></>}
             </div>
             <PostList list={queue} prodBy={prodBy} onRemove={removePost} onReset={resetStuck} onEdit={(p) => setEditing({ kind: "post", id: p.id })} running={running} now={loadedAt} />
           </>
@@ -415,6 +494,24 @@ export function Instagram({ role }: { role: Role }) {
 
       {view === "done" && (done.length === 0 ? <p className="adm-empty">Chưa có bài nào đăng qua web.</p> : <PostList list={done} prodBy={prodBy} running={running} now={loadedAt} />)}
 
+      {view === "gone" && (skipped.length === 0 ? <p className="adm-empty">Chưa có bài nào bị xóa.</p> : (
+        <>
+          <p className="adm-note">Các đôi này vẫn bán trên web, chỉ không có bài Instagram chờ duyệt.</p>
+          {skipped.length > 1 && <div className="adm-row adm-ig-head"><button className="adm-btn adm-btn--ghost" onClick={() => setSkip(skipped, false)}>Lấy lại tất cả ({skipped.length})</button></div>}
+          <div className="adm-plist">
+            {skipped.map((p) => (
+              <article key={p.code} className="adm-prod adm-ig-post">
+                {/* eslint-disable-next-line @next/next/no-img-element */}
+                <img src={p.images[0]} alt="" loading="lazy" />
+                <div><b>{p.code}</b><p>{p.name} · EU {fmtSize(Number(p.size_eu))} · {vnd(p.price)}</p></div>
+                <div className="adm-prod__act"><button className="adm-btn adm-btn--ghost" onClick={() => setSkip([p], false)}>Lấy lại</button></div>
+              </article>
+            ))}
+          </div>
+        </>
+      ))}
+
+      {copying && <CopyFramed items={copying.items} picked={copying.picked} onClose={() => setCopying(null)} />}
       {editDraft && (
         <IgEditor key={editDraft.code} code={editDraft.code} handle={HANDLE[d(editDraft).account]} images={editDraft.images} caption={captionOf(editDraft)}
           frames={frames} text={frameText(editDraft, "", d(editDraft).price)} onFixPhotos={() => setFix(editDraft.code)} pick={pickOf(editDraft)} auto={autoFrame(editDraft)}

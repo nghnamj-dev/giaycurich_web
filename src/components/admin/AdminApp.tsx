@@ -17,10 +17,11 @@ import { Telegram } from "./Telegram";
 import { Notify } from "./Notify";
 import { Instagram } from "./Instagram";
 import { SendPhotos } from "./SendPhotos";
+import { Deposits } from "./Deposits";
 import { InstallApp } from "./InstallApp";
 
 export type Role = "owner" | "staff";
-type Tab = "orders" | "products" | "send" | "instagram" | "staff" | "telegram" | "notify";
+type Tab = "orders" | "products" | "send" | "deposits" | "instagram" | "staff" | "telegram" | "notify";
 type Item = { id: Tab; label: string; ownerOnly?: boolean };
 
 /** Mục dùng hằng ngày: luôn nằm ngoài. */
@@ -31,11 +32,15 @@ const DAILY: Item[] = [
 ];
 /** Mục ít dùng: nằm trong nút "Thêm". */
 const MORE: Item[] = [
+  { id: "deposits", label: "Giày cọc" },
   { id: "instagram", label: "Đăng Instagram" },
   { id: "staff", label: "Nhân viên", ownerOnly: true },
   { id: "telegram", label: "Telegram", ownerOnly: true },
   { id: "notify", label: "Báo đơn", ownerOnly: true },
 ];
+
+/** Mục mở được bằng link (mục nào nhân viên cũng xem được). */
+const LINKABLE: Tab[] = ["orders", "products", "send", "deposits", "instagram"];
 
 export function AdminApp() {
   const [session, setSession] = useState<Session | null>(null);
@@ -45,7 +50,12 @@ export function AdminApp() {
   const [soldTick, setSoldTick] = useState(0); // đổi trạng thái đơn → ô "Chờ set SOLD" tải lại
 
   useEffect(() => {
-    sb().auth.getSession().then(({ data }) => { setSession(data.session); setReady(true); });
+    sb().auth.getSession().then(({ data }) => {
+      // link từ tin nhắn của bot: /admin?muc=instagram mở thẳng mục đó
+      const want = LINKABLE.find((t) => t === new URLSearchParams(location.search).get("muc"));
+      if (want) setTab(want);
+      setSession(data.session); setReady(true);
+    });
     const { data } = sb().auth.onAuthStateChange((_e, s) => setSession(s));
     return () => data.subscription.unsubscribe();
   }, []);
@@ -91,6 +101,7 @@ export function AdminApp() {
         ) : tab === "orders" ? <>{role === "owner" && <SoldReview tick={soldTick} />}<Orders role={role} onStatus={() => setSoldTick((n) => n + 1)} /></>
           : tab === "products" ? <Products role={role} />
           : tab === "send" ? <SendPhotos />
+          : tab === "deposits" ? <Deposits role={role} />
           : tab === "instagram" ? <Instagram role={role} />
           : tab === "staff" ? <Staff /> : tab === "notify" ? <Notify /> : <Telegram />}
       </main>

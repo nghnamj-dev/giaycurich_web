@@ -154,20 +154,11 @@
 .adm-ig-tpl textarea { width: 100%; font-size: 15px !important; line-height: 1.45; }
 .adm-ig-head { margin-bottom: 8px; align-items: center; }
 .adm-ig-head label { display: flex; gap: 8px; align-items: center; font-weight: 700; }
-.adm-ig-row { grid-template-columns: 22px 64px 1fr; }
-.adm-ig-row > input[type="checkbox"] { width: 20px; height: 20px; grid-row: span 2; align-self: center; }
-.adm-ig-row img { grid-row: span 2; }
-.adm-ig-row.is-on { box-shadow: 0 0 0 3px var(--sage); }
-.adm-ig-ctl { grid-column: 3; display: flex; flex-wrap: wrap; gap: 8px; align-items: end; }
+.adm-ig-ctl { gap: 8px; align-items: end; }
 .adm-ig-ctl label { display: grid; gap: 2px; font-size: 12px; font-weight: 700; }
-.adm-ig-ctl input { width: 130px; }
 .adm-ig-go { position: sticky; bottom: 0; display: flex; flex-wrap: wrap; gap: 10px; align-items: center; justify-content: flex-end; background: var(--off); border-top: 2px solid var(--ink); padding: 10px 0; margin-top: 12px; }
 .adm-ig-go label { display: flex; gap: 6px; align-items: center; font-size: 14px; margin-right: auto; }
 .adm-ig-err { display: block; color: var(--sold) !important; }
-@media (min-width: 760px) {
-  .adm-ig-row { grid-template-columns: 22px 64px 1fr auto; }
-  .adm-ig-ctl { grid-column: 4; grid-row: 1 / span 2; }
-}
 /* Khung xem thử bài Instagram */
 .adm-igp { display: grid; gap: 16px; margin-top: 12px; }
 .adm-igp__phone { border: 1.5px solid var(--line); border-radius: 12px; overflow: hidden; background: #fff; max-width: 340px; width: 100%; justify-self: center; align-self: start; }
@@ -258,3 +249,47 @@
 .adm-sold__none { display: grid; place-items: center; font-size: 12px; color: var(--muted); }
 .adm-sold__list b { text-decoration: underline; }
 .adm-sold__list small { color: var(--muted); font-size: 12px; overflow-wrap: anywhere; }
+
+/* Chờ duyệt: mỗi đôi 1 bài có sẵn */
+.adm-ig-grid { display: grid; gap: 14px; grid-template-columns: repeat(auto-fill, minmax(min(100%, 270px), 1fr)); margin-top: 8px; }
+.adm-ig-card { display: flex; flex-direction: column; gap: 8px; background: #fff; border: 2px solid var(--ink); border-radius: 12px; padding: 10px; min-width: 0; }
+.adm-ig-card.is-on { box-shadow: 0 0 0 3px var(--sage); }
+.adm-ig-card p { margin: 0; font-size: 14px; }
+.adm-ig-card small { color: var(--muted); }
+.adm-ig-pick { display: flex; align-items: center; gap: 8px; min-height: 32px; cursor: pointer; }
+.adm-ig-pick input { flex: none; width: 20px; height: 20px; }
+.adm-ig-pick small { margin-left: auto; }
+.adm-ig-thumb { display: block; padding: 0; border: 0; border-radius: 8px; overflow: hidden; background: var(--sage-soft); aspect-ratio: 4 / 5; cursor: pointer; }
+.adm-ig-thumb canvas, .adm-ig-thumb img { display: block; width: 100%; height: 100%; object-fit: cover; }
+.adm-ig-card .adm-ig-cap { color: var(--muted); font-size: 13px; line-height: 1.4; white-space: pre-line; overflow-wrap: anywhere; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 4; overflow: hidden; }
+.adm-ig-card .adm-ig-ctl { display: grid; align-items: start; grid-template-columns: 1fr 1fr; margin-top: auto; }
+.adm-ig-card .adm-ig-ctl > * { width: 100%; min-width: 0; }
+.adm-ig-card .adm-ig-ctl input, .adm-ig-card .adm-ig-ctl select { width: 100%; min-width: 0; }
+.adm-ig-card .adm-btn { padding: 9px 8px; font-size: 14px; }
+.adm-ig-last { width: 100%; margin: 0; font-size: 14px; overflow-wrap: anywhere; }
+.adm-ig-card .adm-ig-ctl select { padding: 9px 4px 9px 8px; font-size: 14px; }
+.adm-ig-cardhead { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.adm-ig-cardhead .adm-ig-pick { flex: 1; min-width: 0; }
+.adm-ig-cardhead .adm-link { min-height: 40px; padding: 0 4px; }
+.adm-ig-del { color: var(--sold); }
+/* Bảng copy ảnh có khung (Đăng Instagram) */
+.adm-igc { width: min(860px, 100%); margin: 0; padding-bottom: 0; }
+.adm-igc__top { display: flex; justify-content: space-between; align-items: center; margin-bottom: 10px; }
+.adm-igc__top h3 { margin: 0; font-size: 20px; }
+.adm-igc__it { display: block; width: 100%; padding: 0; font: inherit; color: inherit; text-align: left; cursor: pointer; }
+.adm-igc__it img, .adm-igc__wait { display: grid; place-items: center; width: 100%; aspect-ratio: 3 / 4; object-fit: cover; background: var(--sage-soft); font-style: normal; }
+.adm-igc__it span { display: block; padding: 5px 7px; font-size: 12px; font-weight: 700; }
+.adm-igc__it em { color: var(--sold); font-style: normal; }
+.adm-igc__it b { position: absolute; top: 8px; right: 8px; width: 28px; height: 28px; border: 2px solid var(--ink); border-radius: 50%; background: #fff; display: grid; place-items: center; font: 700 14px system-ui; }
+.adm-igc__it.is-on b { background: var(--sage); }
+.adm-igc .adm-send__go { background: #fff; }
+.adm-igc .adm-send__go { bottom: -20px; padding-bottom: calc(18px + env(safe-area-inset-bottom)); border-radius: 0 0 10px 10px; }
+.adm-igc .adm-send__go small { display: block; margin: 10px 0 0; }
+@media (max-width: 759px) { .adm-ig-go .adm-btn { flex-basis: calc(50% - 6px); } }
+
+/* Giày cọc */
+.adm-dep { width: min(520px, 100%); }
+.adm-dep__shoe { display: flex; align-items: center; gap: 12px; font-size: 14px; }
+.adm-dep__shoe img { flex: none; width: 72px; height: 72px; object-fit: cover; border-radius: 10px; }
+.adm-dep-chat { display: flex; align-items: center; gap: 10px; min-height: 40px; font-weight: 700; cursor: pointer; }
+.adm .adm-dep-chat input { flex: none; width: 20px; height: 20px; }

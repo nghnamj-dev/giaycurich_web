@@ -23,6 +23,12 @@ const empty = (code: string): Row => ({
   status: "available", locked_until: null, sold_at: null, published_at: new Date().toISOString(), note_vi: null, note_en: null, is_sample: false,
 });
 
+/** Nhờ máy chủ up các ảnh nhân viên đã gửi trước vào nhóm Telegram cho mã vừa thêm. */
+async function upHeldPhotos() {
+  const { data } = await sb().auth.getSession();
+  await fetch("/api/telegram/batch", { method: "POST", headers: { Authorization: `Bearer ${data.session?.access_token ?? ""}` } }).catch(() => null);
+}
+
 export function Products({ role }: { role: Role }) {
   const [list, setList] = useState<Row[]>([]);
   const [q, setQ] = useState("");
@@ -123,8 +129,11 @@ export function Products({ role }: { role: Role }) {
     const patch: Partial<Row> = { status, locked_until: null };
     if (status === "sold") patch.sold_at = p.sold_at ?? new Date().toISOString();
     if (status === "available") patch.sold_at = null;
-    const { error } = await sb().from("products").update({ ...patch, updated_at: new Date().toISOString() }).eq("code", p.code);
-    if (error) setMsg(error.message); else load();
+    const { data, error } = await sb().from("products").update({ ...patch, updated_at: new Date().toISOString() }).eq("code", p.code).select("status").maybeSingle();
+    if (error) { setMsg(error.message); return; }
+    // cơ sở dữ liệu không cho đôi đang cọc tự mở bán lại
+    setMsg(status === "available" && data?.status === "held" ? `${p.code} đang có khách cọc nên vẫn giữ. Khách bỏ thì vào Thêm → Giày cọc, bấm "Khách bỏ cọc".` : "");
+    load();
   }
 
   /** Up hàng loạt: chọn nhiều ảnh tên HH000026_1.jpg, HH000026_2.jpg… web tự gắn vào đúng đôi (thay toàn bộ ảnh cũ của đôi đó). */
@@ -308,6 +317,7 @@ function Editor({ row, isNew, role, codes, onClose, onSaved }: { row: Row; isNew
       };
       const { error } = isNew ? await sb().from("products").insert(data) : await sb().from("products").update(data).eq("code", row.code);
       if (error) throw error;
+      if (isNew) upHeldPhotos();
       onSaved(images.length && (images[0] !== row.images[0] || !r.cutout) ? { code, cover: images[0] } : undefined);
     } catch (e2) {
       setErr(`Lỗi: ${(e2 as Error).message}`);
@@ -404,18 +414,24 @@ function KvImport({ list, onDone }: { list: Row[]; onDone: () => void }) {
     let added = 0, updated = 0, sold = 0;
     const errs: string[] = [];
     const now = new Date().toISOString();
+    // đôi đang cọc: KiotViet hết tồn kho cũng giữ nguyên, chờ bấm "Khách đã lấy" trong mục Giày cọc
+    const { data: dep, error: depErr } = await sb().from("deposits").select("product_code").eq("status", "active");
+    if (depErr) { setLog(`Chưa nhập được, thử lại giúp mình: ${depErr.message}`); setBusy(false); return; }
+    const deposited = new Set(dep.map((d) => d.product_code));
     for (const it of res.items) {
       const cur = byCode.get(it.code);
+      const sell = it.stock === 0 && !deposited.has(it.code) && (cur?.status === "available" || cur?.status === "held");
       // imported_at + import_row: nhớ thứ tự dòng của file đợt này, để bot Telegram chia ảnh hàng loạt (6 ảnh/đôi) đúng thứ tự
       const base = { name: it.name, size_eu: it.sizeEU, length_cm: it.lengthCm, price: it.price, updated_at: now, imported_at: now, import_row: it.row, ...(it.brand ? { brand: it.brand } : {}) };
       const { error } = cur
-        ? await sb().from("products").update({ ...base, ...(it.stock === 0 && (cur.status === "available" || cur.status === "held") ? { status: "sold", sold_at: now, locked_until: null } : {}) }).eq("code", it.code)
+        ? await sb().from("products").update({ ...base, ...(sell ? { status: "sold", sold_at: now, locked_until: null } : {}) }).eq("code", it.code)
         : await sb().from("products").insert({ ...base, code: it.code, brand: it.brand, status: "hidden", published_at: now, is_sample: false });
       if (error) errs.push(`${it.code}: ${error.message}`);
-      else if (cur) { updated++; if (it.stock === 0 && (cur.status === "available" || cur.status === "held")) sold++; }
+      else if (cur) { updated++; if (sell) sold++; }
       else added++;
     }
     setLog(`Xong: thêm mới ${added} đôi (đang ẩn, chờ ảnh), cập nhật ${updated} đôi${sold ? `, chuyển ${sold} đôi sang Sold vì tồn kho = 0` : ""}.${errs.length ? ` Lỗi: ${errs.join("; ")}` : ""} Gửi ảnh hàng loạt: vào nhóm Telegram nhắn "bắt đầu", gửi ảnh theo đúng thứ tự file (6 ảnh/đôi), rồi nhắn "xong".`);
+    if (added) upHeldPhotos();
     setRes(null); setBusy(false); onDone();
   }
 

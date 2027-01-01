@@ -58,7 +58,18 @@ async function sheetPng(list: Shot[]): Promise<Blob> {
 export const copySheet = (list: Shot[]) => navigator.clipboard.write([new ClipboardItem({ "image/png": sheetPng(list) })]);
 
 export const isWindows = () => /Windows NT/.test(navigator.userAgent);
-const isSafari = () => /iPhone|iPad|iPod/.test(navigator.userAgent) || (/Safari/.test(navigator.userAgent) && !/Chrome|Chromium|Android/.test(navigator.userAgent));
+export const isSafari = () => /iPhone|iPad|iPod/.test(navigator.userAgent) || (/Safari/.test(navigator.userAgent) && !/Chrome|Chromium|Android/.test(navigator.userAgent));
+
+/** Đường dẫn trong kho ảnh ("HH2480/1.webp") của một link ảnh, "" nếu ảnh nằm nơi khác. */
+export const storagePath = (url: string) => url.split("/storage/v1/object/public/products/")[1] ?? "";
+
+/** Windows: nhờ chương trình nhỏ đã cài copy các ảnh trong kho. Phải gọi ngay lúc bấm nút, nếu không trình duyệt chặn link. */
+export function copyByApp(paths: string[]): string {
+  if (paths.length > 60) return "Mỗi lần copy tối đa 60 ảnh, bạn bỏ bớt giúp nhé.";
+  if (paths.some((p) => !p)) return "Có ảnh không nằm trong kho ảnh của shop nên chưa copy được.";
+  location.href = `gcrcopy:${paths.join(",")}`;
+  return `Đang copy ${paths.length} ảnh. Khi góc màn hình báo "Đã copy", sang ứng dụng nhắn tin bấm Ctrl+V. Không thấy báo thì máy này chưa cài chương trình copy ảnh.`;
+}
 
 /** Copy nhiều ảnh rời, trả về câu báo cho người dùng.
  *  - Windows: trình duyệt không copy được nhiều ảnh → gọi chương trình nhỏ đã cài (public/cai-copy-anh-gcr.bat) qua link gcrcopy:
@@ -66,13 +77,7 @@ const isSafari = () => /iPhone|iPad|iPod/.test(navigator.userAgent) || (/Safari/
  *  - Trình duyệt khác: chỉ copy được 1 ảnh mỗi lần. */
 export async function copySingles(list: Shot[]): Promise<string> {
   const n = list.length;
-  if (isWindows()) {
-    if (n > 60) return "Mỗi lần copy tối đa 60 ảnh, bạn bỏ bớt giúp nhé.";
-    const paths = list.map((s) => s.url.split("/storage/v1/object/public/products/")[1]);
-    if (paths.some((p) => !p)) return "Có ảnh không nằm trong kho ảnh của shop nên chưa copy được.";
-    location.href = `gcrcopy:${paths.join(",")}`;
-    return `Đang copy ${n} ảnh. Khi góc màn hình báo "Đã copy", sang ứng dụng nhắn tin bấm Ctrl+V. Không thấy báo thì máy này chưa cài chương trình copy ảnh.`;
-  }
+  if (isWindows()) return copyByApp(list.map((s) => storagePath(s.url)));
   if (n > 1 && !isSafari()) return "Trình duyệt này chỉ copy được 1 ảnh mỗi lần. Bạn dùng nút Copy 1 ảnh gộp nhé.";
   await navigator.clipboard.write(list.map((s) => new ClipboardItem({ "image/png": shotPng(s.url) })));
   // đếm lại: máy giữ đủ mà ứng dụng chat dán thiếu thì giới hạn nằm ở ứng dụng đó

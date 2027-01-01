@@ -6,8 +6,8 @@
 import { useEffect, useState } from "react";
 import QRCode from "qrcode";
 import type { Product } from "@/lib/types";
-import type { Dict } from "@/lib/i18n";
-import { vnd } from "@/lib/format";
+import { fill, type Dict } from "@/lib/i18n";
+import { plusMonth, vnd } from "@/lib/format";
 import { site, zaloUrl } from "@/config/site";
 import { payment } from "@/config/payment";
 import { provinces } from "@/data/provinces";
@@ -19,17 +19,17 @@ type Placed = { order_no: string; amount: number; transfer_content: string; lock
 
 type Delivery = "ship" | "pickup" | "sameday";
 type Pay = "deposit" | "full";
-type Form = { name: string; phone: string; delivery: Delivery; province: string; ward: string; street: string; note: string; pay: Pay; pickupDate: string };
+type Form = { name: string; phone: string; delivery: Delivery; province: string; ward: string; street: string; note: string; pay: Pay; deposit: number; pickupDate: string };
 
-/** yyyy-mm-dd theo giờ máy khách, cộng thêm n ngày */
-const isoDay = (n = 0) => { const d = new Date(Date.now() + n * 86400000); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`; };
+/** Hôm nay, yyyy-mm-dd theo giờ máy khách */
+const isoDay = () => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`; };
 const viDate = (iso: string) => iso.split("-").reverse().join("/");
-const HOLD_DAYS = 15;
+const lastPickup = () => plusMonth(isoDay()); // giữ giày tối đa 1 tháng, giống hàm place_order
 
 export function Checkout({ p, t, onClose }: { p: Product; t: Dict; onClose: () => void }) {
   const c = t.checkout;
   const [step, setStep] = useState<1 | 2 | 3 | 4>(1);
-  const [f, setF] = useState<Form>({ name: "", phone: "", delivery: "ship", province: provinces[0], ward: "", street: "", note: "", pay: "deposit", pickupDate: "" });
+  const [f, setF] = useState<Form>({ name: "", phone: "", delivery: "ship", province: provinces[0], ward: "", street: "", note: "", pay: "deposit", deposit: site.deposit, pickupDate: "" });
   const [err, setErr] = useState("");
   const [qr, setQr] = useState("");
   const [deadline, setDeadline] = useState(0);
@@ -43,7 +43,8 @@ export function Checkout({ p, t, onClose }: { p: Product; t: Dict; onClose: () =
   const zalo = zaloUrl(site.zalo);
   const fee = f.delivery === "ship" ? site.shippingFee : 0;
   const total = p.price + fee;
-  const payNow = pay === "deposit" ? Math.min(site.deposit, total) : total;
+  const payNow = pay === "deposit" ? f.deposit : total;
+  const minDeposit = Math.min(site.deposit, total);
   const content = order?.transfer_content ?? p.code;
 
   useEffect(() => { preloadTiger(); }, []);
@@ -84,14 +85,16 @@ export function Checkout({ p, t, onClose }: { p: Product; t: Dict; onClose: () =
     if (f.name.trim().length < 2) return c.errName;
     if (!/^0\d{9}$/.test(f.phone.replace(/[\s.]/g, ""))) return c.errPhone;
     if (needAddr && (!f.ward.trim() || !f.street.trim())) return c.errAddr;
-    if (f.delivery === "pickup" && (!f.pickupDate || f.pickupDate < isoDay() || f.pickupDate > isoDay(HOLD_DAYS))) return c.errDate;
+    if (f.delivery === "pickup" && (!f.pickupDate || f.pickupDate < isoDay() || f.pickupDate > lastPickup())) return c.errDate;
+    if (pay === "deposit" && f.deposit < minDeposit) return fill(f.deposit ? c.errDepositMin : c.errDepositEmpty, { min: vnd(minDeposit) });
+    if (pay === "deposit" && f.deposit > total) return fill(c.errDepositMax, { total: vnd(total) });
     return "";
   }
 
   const errText = (m: string) =>
     m === "locked" ? c.errLocked : m === "not_available" ? c.errSold : m === "too_many_orders" ? c.errMany
     : m === "invalid_phone" ? c.errPhone : m === "invalid_name" ? c.errName : m === "invalid_address" ? c.errAddr
-    : m === "invalid_pickup_date" ? c.errDate : c.errServer;
+    : m === "invalid_pickup_date" ? c.errDate : m === "invalid_deposit" ? fill(c.errDepositMin, { min: vnd(minDeposit) }) : c.errServer;
 
   async function showQr(o: Placed) {
     const payload = vietQrPayload({ bin: payment.bin, account: payment.account, service: payment.service, amount: o.amount, content: o.transfer_content });
@@ -114,7 +117,7 @@ export function Checkout({ p, t, onClose }: { p: Product; t: Dict; onClose: () =
         const rows = await sbRpc<Placed[]>("place_order", {
           p_code: p.code, p_name: f.name, p_phone: f.phone, p_delivery: f.delivery,
           p_province: needAddr ? f.province : null, p_ward: needAddr ? f.ward : null, p_street: needAddr ? f.street : null,
-          p_pickup_date: f.delivery === "pickup" ? f.pickupDate : null, p_note: f.note || null, p_pay_type: pay,
+          p_pickup_date: f.delivery === "pickup" ? f.pickupDate : null, p_note: f.note || null, p_pay_type: pay, p_deposit: pay === "deposit" ? f.deposit : null,
         });
         const o = rows[0];
         setOrder(o);
@@ -165,7 +168,7 @@ export function Checkout({ p, t, onClose }: { p: Product; t: Dict; onClose: () =
 
             {f.delivery === "pickup" && (
               <label className="fld"><span>{c.pickupDate}</span>
-                <input type="date" value={f.pickupDate} min={isoDay()} max={isoDay(HOLD_DAYS)} onChange={(e) => set("pickupDate", e.target.value)} />
+                <input type="date" value={f.pickupDate} min={isoDay()} max={lastPickup()} onChange={(e) => set("pickupDate", e.target.value)} />
                 <small className="fld__note">{c.pickupDateNote}</small>
               </label>
             )}
@@ -194,6 +197,13 @@ export function Checkout({ p, t, onClose }: { p: Product; t: Dict; onClose: () =
                 </label>
               ))}
             </fieldset>
+            )}
+            {pay === "deposit" && (
+              <label className="fld"><span>{c.depositAmount}</span>
+                <input inputMode="numeric" value={f.deposit ? f.deposit.toLocaleString("vi-VN") : ""} placeholder={minDeposit.toLocaleString("vi-VN")}
+                  onChange={(e) => set("deposit", Number(e.target.value.replace(/\D/g, "").slice(0, 9)))} />
+                <small className="fld__note">{fill(c.depositHint, { min: vnd(minDeposit) })}</small>
+              </label>
             )}
             {err && <p className="co__err" role="alert">{err}</p>}
             <button className="btn btn--dark btn--block" type="submit">{c.next}</button>
