@@ -22,13 +22,14 @@ export function buildMessage(event: NotifyEvent, o: OrderRow, baseUrl: string): 
       : ["Đã chuyển", `${vnd(got)} (${rest > 0 ? "đặt cọc" : "trả đủ"})`],
     ...(event !== "new" && rest > 0 ? [["Còn thu", `${vnd(rest)}${o.shipping_fee ? " (gồm phí ship)" : ""}`] as [string, string]] : []),
     ["Khách", o.customer_name],
-    ["SĐT", o.phone],
+    ["SĐT", o.phone || "chưa có"],
     ["Nhận hàng", DELIVERY[o.delivery] ?? o.delivery],
   ];
   if (o.delivery === "pickup") { if (o.pickup_date) rows.push(["Hẹn lấy", new Date(o.pickup_date).toLocaleDateString("vi-VN")]); }
   else if (addr) rows.push(["Địa chỉ", addr]);
   if (o.note) rows.push(["Ghi chú", o.note]);
   if (o.transfer_content) rows.push(["Nội dung CK", o.transfer_content]);
+  if (o.source === "chat") rows.push(["Nguồn", "Nhân viên chốt với khách"]);
   rows.push(["Lúc đặt", date(o.created_at)]);
 
   const admin = `${baseUrl}/admin?muc=orders`;

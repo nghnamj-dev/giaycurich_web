@@ -1,5 +1,6 @@
 /** Gọi Telegram Bot API. Token đặt trong Vercel → Environment Variables → TELEGRAM_BOT_TOKEN (không dán vào chat). Chỉ dùng trên máy chủ. */
 import { createHash } from "node:crypto";
+import sharp from "sharp";
 
 export const botToken = () => process.env.TELEGRAM_BOT_TOKEN || "";
 
@@ -27,6 +28,29 @@ export async function sendText(chat_id: number, text: string) {
     if (!(e instanceof TgError) || !e.migrateTo) throw e;
     await tg("sendMessage", { chat_id: e.migrateTo, ...body });
   }
+}
+
+/** Gửi 1 ảnh kèm chữ. Đổi sang JPEG rồi up thẳng (ảnh web là WebP, Telegram hay từ chối). Lỗi ảnh thì vẫn gửi chữ. */
+export async function sendPhoto(chat_id: number, image: string | null | undefined, text: string, replyTo?: number): Promise<void> {
+  try {
+    if (!image) throw new Error("no_image");
+    const src = await fetch(image, { cache: "no-store" });
+    if (!src.ok) throw new Error(`image_${src.status}`);
+    const jpg = await sharp(Buffer.from(await src.arrayBuffer())).flatten({ background: "#ffffff" }).resize(1280, 1280, { fit: "inside", withoutEnlargement: true }).jpeg({ quality: 85 }).toBuffer();
+    const form = new FormData();
+    form.set("chat_id", String(chat_id));
+    form.set("photo", new Blob([new Uint8Array(jpg)], { type: "image/jpeg" }), "giay.jpg");
+    const long = text.length > 1000; // chú thích ảnh tối đa 1024 chữ
+    if (!long) form.set("caption", text);
+    if (replyTo) form.set("reply_parameters", JSON.stringify({ message_id: replyTo, allow_sending_without_reply: true }));
+    const res = await fetch(`https://api.telegram.org/bot${botToken()}/sendPhoto`, { method: "POST", body: form, cache: "no-store" });
+    const json = (await res.json()) as { ok: boolean; description?: string; parameters?: { migrate_to_chat_id?: number } };
+    if (!json.ok) throw new TgError(json.description || "sendPhoto_failed", json.parameters?.migrate_to_chat_id);
+    if (!long) return;
+  } catch (e) {
+    if (image) console.error("[telegram] gửi ảnh lỗi", (e as Error).message);
+  }
+  if (replyTo) await reply(chat_id, text, replyTo); else await sendText(chat_id, text);
 }
 
 export async function downloadFile(fileId: string): Promise<Buffer> {

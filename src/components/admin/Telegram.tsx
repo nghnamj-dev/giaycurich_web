@@ -99,7 +99,8 @@ export function Telegram() {
       <div className="adm-card">
         <b>4. Cập nhật kho ngay trong nhóm</b>
         <ol className="adm-note">
-          <li>Vừa bán tại tiệm, Zalo hoặc Instagram: nhắn <code>bán HH2475</code>. Nhiều đôi thì ghi liền: <code>bán HH2475 HH2480</code>.</li>
+          <li>Chốt với khách qua Instagram, Zalo: nhắn <code>bán HH2475</code>, xuống dòng ghi <code>Khách</code>, <code>SĐT</code>, <code>Địa chỉ</code>, <code>Đã nhận</code>. Bot khóa đôi ngay và trả lời lại đơn kèm hình. Chờ bot trả lời rồi hãy báo khách. Khách không lấy: <code>hủy bán HH2475</code>.</li>
+          <li>Vừa bán tại tiệm: nhắn <code>bán HH2475</code>. Nhiều đôi thì ghi liền: <code>bán HH2475 HH2480</code>.</li>
           <li>Khách trả hàng hoặc nhắn nhầm: nhắn <code>mở lại HH2475</code>.</li>
           <li>Khách cọc giữ giày: nhắn <code>cọc HH2475 Anh Tuấn 0901234567 200k ngày lấy 20/1</code>. Khách tới lấy: <code>đã lấy HH2475</code>. Khách bỏ: <code>bỏ cọc HH2475</code>.</li>
           <li>Có giày mới, đổi giá, đối chiếu cuối ngày: thả file .xlsx của KiotViet vào nhóm.</li>
