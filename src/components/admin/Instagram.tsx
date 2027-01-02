@@ -13,6 +13,7 @@ import type { Role } from "./AdminApp";
 import { IgEditor } from "./IgEditor";
 import { FixPhotos } from "./FixPhotos";
 import { IgFrames, mergeFrames } from "./IgFrames";
+import { KEEP_POSTED_MS } from "@/lib/ig-keep";
 import { frameName } from "@/lib/frame-name";
 import { FrameThumb } from "./FrameThumb";
 import { CopyFramed, type CopyItem } from "./CopyFramed";
@@ -24,7 +25,7 @@ type Prod = { code: string; name: string; brand: string; gender: "nam" | "nu" | 
 const PROD_COLS = "code, name, brand, gender, size_eu, length_cm, price, condition_pct, images, status, is_sample, ig_skipped_at, published_at";
 /** photo: ảnh giày đã dùng để ghép khung. Khác ảnh đầu hiện tại của đôi đó → ảnh có khung đã cũ, phải ghép lại. */
 type SavedPick = FramePick & { photo?: string };
-type Post = { id: number; product_code: string; account: Acc; price: number; caption: string; cover: string | null; frame: SavedPick | null; status: "queued" | "posting" | "posted" | "failed"; error: string | null; permalink: string | null; created_at: string; posted_at: string | null };
+type Post = { id: number; product_code: string; account: Acc; price: number; caption: string; cover: string | null; frame: SavedPick | null; status: "queued" | "posting" | "posted" | "failed"; error: string | null; permalink: string | null; created_at: string; posted_at: string | null; limited_until?: string | null };
 type AccStatus = { account: Acc; handle: string; username?: string | null; used?: number | null; total?: number; missing?: string[]; error?: string };
 /** caption, frame: chỉ có khi đã sửa riêng cho đôi này; không có thì dùng caption mẫu và khung tự chọn. */
 type Draft = { on: boolean; price: number; account: Acc; caption?: string; frame?: FramePick };
@@ -125,6 +126,9 @@ export function Instagram({ role }: { role: Role }) {
   // eslint-disable-next-line react-hooks/set-state-in-effect -- tải dữ liệu từ máy chủ (bất đồng bộ)
   useEffect(() => { load(); loadStatus(); }, [load, loadStatus]);
 
+  // dọn ảnh có khung của bài đăng quá 2 ngày; không được thì lần mở sau dọn tiếp
+  useEffect(() => { api("/api/ig/cleanup", { method: "POST" }).catch(() => {}); }, []);
+
   // quay lại trang (vd. vừa xem Telegram) → thấy ngay các đôi mới up
   useEffect(() => {
     const back = () => { if (document.visibilityState === "visible" && !running && !editing && !making && !copying) load(); };
@@ -159,9 +163,13 @@ export function Instagram({ role }: { role: Role }) {
   const todo = waiting.filter((p) => !p.ig_skipped_at);
   const skipped = waiting.filter((p) => p.ig_skipped_at);
   const queue = posts.filter((x) => x.status !== "posted" && (!q || match(prodBy.get(x.product_code) ?? ({ code: x.product_code, name: "", brand: "" } as Prod))));
-  const done = posts.filter((x) => x.status === "posted" && (!q || match(prodBy.get(x.product_code) ?? ({ code: x.product_code, name: "", brand: "" } as Prod))));
+  // bài đăng quá 2 ngày không hiện nữa (web vẫn nhớ mã giày để không đưa lại vào Chờ duyệt)
+  const done = posts.filter((x) => x.status === "posted" && loadedAt - new Date(x.posted_at ?? x.created_at).getTime() < KEEP_POSTED_MS && (!q || match(prodBy.get(x.product_code) ?? ({ code: x.product_code, name: "", brand: "" } as Prod))));
   const picked = todo.filter((p) => d(p).on);
-  const ready = (a: Acc) => !!accs?.find((x) => x.account === a && !x.missing && !x.error);
+  /** Trang đang bị Instagram giới hạn tới giờ nào (0 = không). */
+  const lockedTo = (a: Acc) => Math.max(0, ...posts.filter((x) => x.account === a && x.limited_until).map((x) => new Date(x.limited_until!).getTime()).filter((t) => t > loadedAt));
+  const connected = (a: Acc) => !!accs?.find((x) => x.account === a && !x.missing && !x.error);
+  const ready = (a: Acc) => connected(a) && !lockedTo(a);
   const anyReady = ready("men") || ready("women");
   const left = (a: Acc) => { const s = accs?.find((x) => x.account === a); return s?.used != null ? (s.total ?? 50) - s.used : null; };
 
@@ -201,11 +209,17 @@ export function Instagram({ role }: { role: Role }) {
       push(`⏳ ${tag}: đang đăng…`);
       try { await refreshCover(post); }
       catch (e) { lines[lines.length - 1] = `❌ ${tag}: chưa đăng, không ghép lại được khung theo ảnh mới (${(e as Error).message})`; setLog([...lines]); continue; }
-      const r = await api<{ ok?: boolean; permalink?: string | null }>("/api/ig/publish", { method: "POST", body: JSON.stringify({ id }) })
-        .catch((e) => ({ error: String(e) }) as { error: string; ok?: boolean; permalink?: string | null });
+      const r = await api<{ ok?: boolean; permalink?: string | null; limited?: boolean }>("/api/ig/publish", { method: "POST", body: JSON.stringify({ id }) })
+        .catch((e) => ({ error: String(e) }) as { error: string; ok?: boolean; permalink?: string | null; limited?: boolean });
       lines[lines.length - 1] = r.ok ? `✅ ${tag}: đã đăng${r.permalink ? ` · ${r.permalink}` : ""}` : `❌ ${tag}: ${r.error}`;
       setLog([...lines]);
       await load();
+      if (r.limited) { // đăng tiếp chỉ làm bị chặn lâu hơn
+        const rest = items.length - 1 - i;
+        push(`⏸ Đã dừng vì Instagram đang giới hạn.${rest ? ` Còn ${rest} đôi chưa đăng, vẫn nằm trong Hàng chờ.` : ""}`);
+        setRunning(false); loadStatus();
+        return;
+      }
       if (gap > 0 && i < items.length - 1 && !stop.current) {
         push(`… chờ ${gap} phút rồi đăng đôi tiếp theo (giữ trang này mở)`);
         for (let s = gap * 60; s > 0 && !stop.current; s--) await sleep(1000);
@@ -226,7 +240,7 @@ export function Instagram({ role }: { role: Role }) {
   async function submitNow(list: Prod[], queueOnly: boolean) {
     if (!queueOnly) {
       const notReady = [...new Set(list.map((p) => d(p).account).filter((a) => !ready(a)))];
-      if (notReady.length) { setMsg(`Trang ${notReady.map((a) => HANDLE[a]).join(", ")} chưa kết nối (xem ô Kết nối ở trên). Bạn vẫn lưu được vào Hàng chờ.`); return; }
+      if (notReady.length) { setMsg(`Trang ${notReady.map((a) => HANDLE[a]).join(", ")} chưa kết nối hoặc đang bị Instagram giới hạn (xem ở trên). Bạn vẫn lưu được vào Hàng chờ.`); return; }
       for (const a of ["men", "women"] as Acc[]) {
         const n = list.filter((p) => d(p).account === a).length, l = left(a);
         if (list.length > 1 && n && l != null && n > l && !confirm(`${HANDLE[a]} chỉ còn đăng được ${l} bài qua API trong 24 giờ tới (giới hạn của Instagram), bạn đang chọn ${n} bài. Các bài vượt sẽ báo lỗi và nằm lại Hàng chờ để đăng sau. Tiếp tục?`)) return;
@@ -400,13 +414,16 @@ export function Instagram({ role }: { role: Role }) {
 
       <IgFrames frames={frames} custom={custom} canEdit={role === "owner"} photo={prods[0]?.images[0]} onChange={setCustom} />
 
-      {accs && !anyReady && <p className="adm-msg adm-ig-demo">Chưa kết nối Instagram nên <b>chưa đăng được bài</b>. Bạn vẫn xem và sửa bài được; kết nối xong thì bấm duyệt.</p>}
+      {(["men", "women"] as Acc[]).filter((a) => lockedTo(a)).map((a) => (
+        <p key={a} className="adm-msg">Instagram đang giới hạn {HANDLE[a]}. Web tạm khóa nút đăng của trang này tới <b>{new Date(lockedTo(a)).toLocaleString("vi-VN", { hour: "2-digit", minute: "2-digit", day: "2-digit", month: "2-digit" })}</b>. Các bài chưa đăng vẫn nằm trong Hàng chờ.</p>
+      ))}
+      {accs && !connected("men") && !connected("women") && <p className="adm-msg adm-ig-demo">Chưa kết nối Instagram nên <b>chưa đăng được bài</b>. Bạn vẫn xem và sửa bài được; kết nối xong thì bấm duyệt.</p>}
       {msg && !(view === "todo" && todo.length > 0) && <p className="adm-msg">{msg}</p>}
 
       <div className="adm-chips">
         <button className={view === "todo" ? "is-on" : ""} onClick={() => setView("todo")}>Chờ duyệt ({todo.length})</button>
         <button className={view === "queue" ? "is-on" : ""} onClick={() => setView("queue")}>Hàng chờ / lỗi ({queue.length})</button>
-        <button className={view === "done" ? "is-on" : ""} onClick={() => setView("done")}>Đã đăng ({done.length})</button>
+        <button className={view === "done" ? "is-on" : ""} onClick={() => setView("done")}>Đã đăng 2 ngày qua ({done.length})</button>
         {(skipped.length > 0 || view === "gone") && <button className={view === "gone" ? "is-on" : ""} onClick={() => setView("gone")}>Đã xóa ({skipped.length})</button>}
       </div>
 
@@ -492,7 +509,7 @@ export function Instagram({ role }: { role: Role }) {
         )
       )}
 
-      {view === "done" && (done.length === 0 ? <p className="adm-empty">Chưa có bài nào đăng qua web.</p> : <PostList list={done} prodBy={prodBy} running={running} now={loadedAt} />)}
+      {view === "done" && (done.length === 0 ? <p className="adm-empty">Không có bài nào đăng trong 2 ngày qua.</p> : <PostList list={done} prodBy={prodBy} running={running} now={loadedAt} />)}
 
       {view === "gone" && (skipped.length === 0 ? <p className="adm-empty">Chưa có bài nào bị xóa.</p> : (
         <>
