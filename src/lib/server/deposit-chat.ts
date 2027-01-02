@@ -228,7 +228,7 @@ export function resultText(cmd: Exclude<DepositCommand, { act: "unclear" | "no_c
     case "already": return `☑️ ${shoe} đang có khách cọc rồi: ${who}, đã cọc ${vnd(x!.amount)}, ngày lấy ${d(x!.due_date)}. Chưa đổi gì.\nKhách này bỏ thì nhắn "bỏ cọc ${code}" trước, rồi ghi khách mới.`;
     case "none": return `❓ ${code} không có khách nào đang cọc. Chưa đổi gì.`;
     case "web_order": return `✋ ${code} đang giữ cho khách web, đơn ${r.order_no}. Chưa đổi gì. Vào trang quản trị → Đơn hàng để xử lý.`;
-    case "deposit_chat_order": return `✋ ${code} đã được chốt cho khách khác, đang chờ tiền. Chưa ghi cọc. Khách đó không lấy thì nhắn "hủy bán ${code}" trước.`;
+    case "deposit_chat_order": return `✋ ${code} đã được chốt cho khách. Chưa ghi cọc. Khách đó không lấy thì nhắn "hủy chốt ${code}" trước.`;
     case "deposit_sold": return `✋ ${code} trên web đang ghi Đã bán, chưa ghi cọc. Nếu nhầm thì nhắn "mở lại ${code}" trước.`;
     case "deposit_locked": return `✋ Có khách web đang chuyển khoản đôi ${code}. Chờ 5 phút rồi nhắn lại.`;
     case "deposits_max_1_month": return `✋ Chưa ghi cọc ${code}: ngày lấy phải trong vòng 1 tháng kể từ ngày cọc. Sửa lại, hoặc bỏ dòng Ngày lấy để giữ đủ 1 tháng.`;
@@ -240,7 +240,7 @@ export function resultText(cmd: Exclude<DepositCommand, { act: "unclear" | "no_c
 function orderText(cmd: Exclude<DepositCommand, { act: "unclear" | "no_code" }>, r: Result, o: Ord): string {
   const shoe = `Đơn ${o.order_no} · ${o.product_code} (${o.product_name}${o.size_eu ? `, size ${fmtSize(Number(o.size_eu))}` : ""})`;
   if (r.result === "order_full") return `✋ ${shoe}: khách đã trả đủ tiền nên chưa đổi gì. Vào trang quản trị → Đơn hàng để xử lý.`;
-  if (r.result === "order_status") return `❓ ${shoe} ${o.status === "done" ? "đã hoàn tất" : o.status === "cancelled" ? "đã hủy" : "chưa nhận tiền"}. Chưa đổi gì.${o.status === "pending" && o.source === "chat" ? ` Khách không lấy thì nhắn "hủy bán ${o.product_code}".` : ""}`;
+  if (r.result === "order_status") return `❓ ${shoe} ${o.status === "done" ? "đã hoàn tất" : o.status === "cancelled" ? "đã hủy" : "chưa nhận tiền"}. Chưa đổi gì.${o.status === "pending" && o.source === "chat" ? ` Khách không lấy thì nhắn "hủy chốt ${o.product_code}".` : ""}`;
   if (cmd.act === "done") return `✅ ${shoe}: ${o.customer_name} đã lấy. Đơn chuyển sang Hoàn tất, giày là ĐÃ BÁN trên web.`;
   if (cmd.act === "cancelled") return `✅ ${shoe}: ${o.customer_name} bỏ cọc. Đơn đã hủy, giày MỞ BÁN LẠI trên web.`;
   return `📅 ${shoe}: đã hẹn lại.\nKhách: ${o.customer_name} · ${o.phone}\nNgày lấy mới: ${d(r.due!)} (trước là ${d(r.old_due!)}). Mình sẽ nhắc trước 1 ngày.`;

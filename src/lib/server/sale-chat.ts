@@ -1,13 +1,10 @@
 /**
- * NHÂN VIÊN CHỐT ĐƠN với khách (Instagram, Zalo...) bằng 1 tin nhắn Telegram. Bot khóa đôi ngay, ghi thành đơn DHxxxx, trả lời lại đủ thông tin kèm hình.
- *   bán HH2640
- *   Khách: Anh Tuấn
- *   SĐT: 0901234567
- *   Địa chỉ: 12 Lê Lợi, P. Bến Thành, TP.HCM    (hoặc "lấy tại shop", "Ngày lấy: 10/1")
- *   Đã nhận: 200k                                (hoặc "đã trả đủ"; không ghi = chưa nhận tiền)
- *   Giá: 1tr1 · Ship: 30k · Ghi chú: …           (không bắt buộc; không ghi giá thì lấy giá trên web, ship 25k)
- * Viết liền cũng được: "bán HH2640 Anh Tuấn 0901234567 12 Lê Lợi, Q1 cọc 200k".
- * Chỉ cần tên khách là khóa được. Bổ sung: trả lời (Reply) tin của bot, hoặc nhắn lại cùng mã. Khách không lấy: "hủy bán HH2640".
+ * NHÂN VIÊN CHỐT với khách (Instagram, Zalo...) bằng tin nhắn Telegram.
+ *   chốt HH2640                      → khóa đôi trên web ngay, bot trả lời kèm hình. Lúc đó mới báo khách.
+ *   đã lên đơn HH2640 VTP123456789   → đã tạo đơn bên KiotViet: bot báo nhóm kèm mã vận đơn, giày thành Sold.
+ *   hủy chốt HH2640                  → khách không lấy, mở bán lại.
+ * Trả lời (Reply) tin của bot thì không cần ghi mã: "đã lên đơn VTP123456789", "hủy".
+ * Không bắt buộc: ghi luôn thông tin khách, kiểu "bán HH2640" rồi xuống dòng Khách / SĐT / Địa chỉ / Đã nhận (Giá, Ship, Ghi chú, "lấy tại shop").
  * "bán HH2640" không kèm gì vẫn là bán tại tiệm (stock.ts). Quy tắc khóa giày nằm trong hàm SQL tg_sale.
  */
 import { fmtSize, vnd } from "@/lib/format";
@@ -20,12 +17,14 @@ export type SaleInfo = {
   price: number | null; fee: number | null; received: number | null; full: boolean;
 };
 export type SaleCommand =
-  | ({ act: "sale"; code: string; same: boolean } & SaleInfo)
+  | ({ act: "sale"; code: string; same: boolean; hold?: boolean } & SaleInfo)
   | { act: "sale_cancel"; code: string }
+  | { act: "sale_shipped"; code: string; tracking: string | null }
   | { act: "unclear"; code: string; why: string[] };
 
 export const saleForm = (code: string) => `bán ${code}\nKhách: \nSĐT: \nĐịa chỉ: \nĐã nhận: `;
 
+const HOW = "muốn khóa đôi cho khách thì nhắn \"chốt\" kèm mã";
 const MARK = "🧾"; // mọi tin bot xác nhận đơn bắt đầu bằng dấu này, để biết nhân viên đang trả lời tin nào
 const SHOE = "(?:hh|gcr)\\d+|(?!dh)[a-z]{2,5}\\d{3,}";
 const B = "(?<![a-z0-9])", E = "(?![a-z0-9])";
@@ -151,6 +150,12 @@ export function saleCommand(text?: string, today = vnToday(), replied?: string, 
   if (stop) return { act: "sale_cancel", code: stop[1].toUpperCase() };
 
   const order = replied?.startsWith(MARK) ? replied.match(/(?<![A-Z0-9])DH\d{4,}/)?.[0] : undefined;
+  const ship = line.match(new RegExp(`^(?:da |vua )?(?:len|tao) don(?: hang)?(?: kiotviet| kv)?(?: roi)?(?:\\s*:?\\s+(${SHOE}|dh\\d{4,}))?(?:[\\s,:-]+(?:roi )?(?:(?:ma )?(?:van don|vd|vtp)(?:\\s*:\\s*|\\s+))?([a-z0-9]{6,40})| roi)?$`));
+  if (ship && (ship[1] || order)) {
+    if (ship[2] && !/\d{4,}/.test(ship[2])) return { act: "unclear", code: (ship[1] ?? order!).toUpperCase(), why: ["mã vận đơn chưa đúng"] };
+    return { act: "sale_shipped", code: (ship[1] ?? order!).toUpperCase(), tracking: ship[2]?.toUpperCase() ?? null };
+  }
+
   const head = t.match(new RegExp(`^(?:da )?(ban|chot|sold)(?: don| doi)?\\s*:?\\s+(?:ma\\s*:?\\s*)?((?:hh|gcr)[\\s:.-]+\\d{3,}|${SHOE})${E}`));
   if (!head) {
     if (!order) return null;
@@ -169,17 +174,23 @@ export function saleCommand(text?: string, today = vnToday(), replied?: string, 
     const bare = plain(rest).replace(new RegExp(`${B}(?:(?:hh|gcr)[\\s:.-]?\\d{3,}|va)${E}|[\\s,;+&.!]`, "g"), "") === "";
     return bare && !strict && head[1] !== "chot" ? null : { act: "unclear", code, why: ["mỗi tin chỉ ghi 1 đôi"] };
   }
+  if (head[1] === "chot") {
+    const more = plain(rest).replace(/[\s.!,:]+/g, " ").trim();
+    if (/\?|(?<![a-z])(?:chua|khong|ko|dc|duoc k)$/.test(more)) return null; // hỏi chứ không phải chốt
+    if (/^(?:roi|xong|nha|nhe|a|luon|gium|giup| )*$/.test(more)) return { act: "sale", code, same: false, hold: true, ...readInfo("", today).info };
+  }
   const r = readInfo(rest, today);
   const body = rest.replace(/[\s.!:]/g, "") !== "";
   if (!r.known && !(body && /\n\s*\S/.test(rest))) // không kèm thông tin, hoặc chỉ là câu nói ("bán HH2640 chưa?")
-    return head[1] === "chot" || strict ? { act: "unclear", code, why: ["thiếu tên khách"] } : null;
+    return head[1] === "chot" ? { act: "sale", code, same: false, hold: true, ...r.info, customer: null, address: null, note: rest.trim().slice(0, 500) } // "chốt HH2640 cho anh Tuấn"
+      : strict ? { act: "unclear", code, why: [HOW] } : null;
   if (r.why.length) return { act: "unclear", code, why: r.why };
   return { act: "sale", code, same: false, ...r.info };
 }
 
 type Order = {
   order_no: string; product_code: string; product_name: string; size_eu: number; price: number; shipping_fee: number; amount: number; paid_amount: number;
-  customer_name: string; phone: string; delivery: "ship" | "pickup" | "sameday"; street: string | null; pickup_date: string | null; note: string | null; status: string; transfer_content: string;
+  customer_name: string; phone: string; delivery: "ship" | "pickup" | "sameday"; street: string | null; pickup_date: string | null; note: string | null; status: string; created_at: string; transfer_content: string; tracking_no: string | null;
 };
 type Result = {
   result: string; order?: Order; product?: { status: string; image: string | null }; chats?: number[]; late?: string | null; moved?: string | null;
@@ -189,12 +200,31 @@ type Result = {
 const d = (iso: string) => iso.split("-").reverse().join("/");
 const at = (iso: string) => new Date(iso).toLocaleString("vi-VN", { timeZone: "Asia/Ho_Chi_Minh", hour: "2-digit", minute: "2-digit", day: "2-digit", month: "2-digit" });
 
+const NO_NAME = "Chưa ghi tên"; // hàm SQL tg_sale ghi chữ này khi chỉ khóa đôi
+const warn = (r: Result) => [
+  ...(r.late ? [`\n⚠️ Có khách web vừa đặt đôi này, đơn ${r.late}, chưa thấy tiền vào. Nếu khách đó chuyển trễ, web sẽ ghi "Cần hoàn tiền".`] : []),
+  ...(r.moved ? [`\n⚠️ ${r.moved.split(" ")[1]} chốt từ tin này trước khi sửa vẫn đang bị khóa. Ghi nhầm thì nhắn "hủy chốt ${r.moved.split(" ")[1]}".`] : []),
+];
+
 /** Tin xác nhận đơn. inform = bản gửi sang nhóm đơn hàng, không kèm lời nhắc cho người vừa nhắn. */
 export function orderCard(r: Result, inform = false): string {
   const o = r.order!, got = o.status === "pending" ? 0 : Math.max(o.paid_amount, o.amount), total = o.price + o.shipping_fee;
   const head = { new: "ĐÃ GHI ĐƠN", updated: "ĐÃ SỬA ĐƠN", same: "ĐƠN KHÔNG CÓ GÌ MỚI" }[r.result] ?? "ĐƠN";
   const lack = [...(o.phone ? [] : ["SĐT"]), ...(o.delivery !== "pickup" && !o.street ? ["địa chỉ"] : [])];
-  const code = o.product_code;
+  const code = o.product_code, size = fmtSize(Number(o.size_eu));
+  if (r.result === "shipped") return [
+    `${MARK} ĐÃ LÊN ĐƠN ${code} (${o.order_no})`,
+    `👟 ${o.product_name} · size ${size}`,
+    ...(o.customer_name === NO_NAME ? [] : [`Khách: ${o.customer_name}${o.phone ? ` · ${o.phone}` : ""}`]),
+    `🚚 Mã vận đơn: ${o.tracking_no || "chưa có"}`,
+    ...(inform || o.tracking_no ? [] : [`Có mã thì trả lời (Reply) tin này: "đã lên đơn" kèm mã vận đơn.`]),
+  ].join("\n");
+  if (o.customer_name === NO_NAME && !got) return [
+    `${MARK} ĐÃ CHỐT ${code} (${o.order_no})${r.result === "same" ? "" : " · web đã khóa đôi này"}`,
+    `👟 ${o.product_name} · size ${size} · ${vnd(o.price)}`,
+    ...(o.note ? [`Ghi chú: ${o.note}`] : []),
+    ...(inform ? [] : [`\nLên đơn KiotViet xong: trả lời tin này "đã lên đơn" kèm mã vận đơn.`, `Khách không lấy: trả lời "hủy".`, ...warn(r)]),
+  ].join("\n");
   return [
     `${MARK} ${head} ${o.order_no}${r.result === "new" ? " · web đã khóa đôi này" : ""}`,
     `👟 ${code} · ${o.product_name} · size ${fmtSize(Number(o.size_eu))}`,
@@ -206,9 +236,8 @@ export function orderCard(r: Result, inform = false): string {
     ...(o.note ? [`Ghi chú: ${o.note}`] : []),
     ...(inform ? [] : [
       ...(lack.length ? [`\n⚠️ Còn thiếu ${lack.join(", ")}. Trả lời (Reply) tin này để bổ sung.`] : []),
-      ...(got ? [] : [`\n💳 Khách chuyển khoản ghi "${o.transfer_content}" thì bot tự báo đã nhận. Nhận cách khác: trả lời "đã nhận 200k" hoặc "đã trả đủ".`, `Khách không lấy: nhắn "hủy bán ${code}".`]),
-      ...(r.late ? [`\n⚠️ Có khách web vừa đặt đôi này, đơn ${r.late}, chưa thấy tiền vào. Nếu khách đó chuyển trễ, web sẽ ghi "Cần hoàn tiền".`] : []),
-      ...(r.moved ? [`\n⚠️ Đơn ${r.moved.split(" ")[0]} (${r.moved.split(" ")[1]}) ghi từ tin này trước khi sửa vẫn đang giữ giày. Ghi nhầm thì nhắn "hủy bán ${r.moved.split(" ")[1]}".`] : []),
+      ...(got ? [] : [`\n💳 Khách chuyển khoản ghi "${o.transfer_content}" thì bot tự báo đã nhận. Nhận cách khác: trả lời "đã nhận 200k" hoặc "đã trả đủ".`, `Khách không lấy: nhắn "hủy chốt ${code}".`]),
+      ...warn(r),
     ]),
   ].join("\n");
 }
@@ -221,7 +250,7 @@ export function refuseText(code: string, r: Result): string {
     case "not_allowed": return "✋ Nhóm này chưa được dùng lệnh bán.";
     case "need_name": return `✋ Chưa ghi đơn và CHƯA khóa ${code}: thiếu tên khách. Nhắn lại theo mẫu:\n\n${saleForm(code)}`;
     case "locked": return `✋ KHOAN CHỐT ${code}: có khách web đang chuyển khoản đôi này, còn khoảng ${r.minutes} phút. Hết giờ mà web chưa bán thì nhắn lại.`;
-    case "taken": return `✋ ${code} đã chốt cho khách khác: ${o!.customer_name}${o!.phone ? ` · ${o!.phone}` : ""}, đơn ${o!.order_no}. Chưa đổi gì.\nNếu là cùng một khách thì trả lời (Reply) tin xác nhận của bot để sửa.`;
+    case "taken": return `✋ ${code} đã có người chốt lúc ${at(o!.created_at)}${o!.customer_name === NO_NAME ? "" : ` cho ${o!.customer_name}${o!.phone ? ` · ${o!.phone}` : ""}`}, đơn ${o!.order_no}. Chưa đổi gì, hỏi lại nhau trước khi báo khách.\nNếu là cùng một khách thì trả lời (Reply) tin xác nhận của bot để sửa.`;
     case "deposit": return `✋ ${code} đang có khách cọc: ${r.who}. Chưa ghi đơn.\nKhách đó lấy thì nhắn "đã lấy ${code}". Khách đó bỏ thì nhắn "bỏ cọc ${code}" trước.`;
     case "web_order": return `✋ ${code} đã có khách web mua, đơn ${r.order_no}. Chưa ghi đơn, đừng chốt với khách khác.`;
     case "sold": return `✋ ${code} trên web đã ghi Đã bán${r.sold_at ? ` lúc ${at(r.sold_at)}` : ""}. Chưa ghi đơn.\nNếu chính bạn vừa nhắn "bán ${code}" cho khách này thì nhắn "mở lại ${code}" trong nhóm up ảnh, rồi gửi lại tin này.`;
@@ -236,7 +265,7 @@ export function refuseText(code: string, r: Result): string {
 export async function runSale(chatId: number, cmd: SaleCommand, msgId: number) {
   if (cmd.act === "unclear") {
     const known = /^DH/.test(cmd.code);
-    return reply(chatId, known ? `✋ Chưa sửa đơn ${cmd.code}: ${cmd.why.join("; ")}.` : `✋ Chưa ghi đơn và CHƯA khóa ${cmd.code}: ${cmd.why.join("; ")}.\nCopy mẫu này, điền vào rồi gửi lại:\n\n${saleForm(cmd.code)}`, msgId);
+    return reply(chatId, known ? `✋ Chưa sửa đơn ${cmd.code}: ${cmd.why.join("; ")}.` : `✋ CHƯA khóa ${cmd.code}: ${cmd.why.join("; ")}.${cmd.why[0] === HOW ? "" : `\nChỉ cần khóa đôi thì nhắn: chốt ${cmd.code}`}\nGhi kèm khách thì copy mẫu này, điền vào rồi gửi lại:\n\n${saleForm(cmd.code)}`, msgId);
   }
   let r: Result;
   try { r = await botDb<Result>("deposit", { ...cmd, act: cmd.act, chat_id: chatId, ref: `${chatId}:${msgId}` }); }
@@ -247,7 +276,7 @@ export async function runSale(chatId: number, cmd: SaleCommand, msgId: number) {
     await reply(chatId, text, msgId);
     return inform(r.chats, (id) => sendPhoto(id, null, text));
   }
-  if (!["new", "updated", "same"].includes(r.result)) return reply(chatId, refuseText(cmd.code, r), msgId);
+  if (!["new", "updated", "same", "shipped"].includes(r.result)) return reply(chatId, refuseText(cmd.code, r), msgId);
   await sendPhoto(chatId, r.product?.image, orderCard(r), msgId);
   if (r.result !== "same") await inform(r.chats, (id) => sendPhoto(id, r.product?.image, orderCard(r, true)));
 }

@@ -11,7 +11,7 @@
  * Mã CHƯA CÓ trên web: bot giữ ảnh theo mã (bảng tg_holds), khi file Excel hoặc /admin thêm mã đó thì tự up.
  * CẬP NHẬT KHO: nhắn "bán HH2475" / "mở lại HH2475" (nhiều mã cách nhau dấu cách), hoặc thả file .xlsx KiotViet vào nhóm
  * (xem lib/server/stock.ts).
- * NHÂN VIÊN CHỐT ĐƠN: "bán HH2640" kèm tên, SĐT, địa chỉ, tiền → khóa đôi và ghi thành đơn; "hủy bán HH2640" (xem lib/server/sale-chat.ts).
+ * NHÂN VIÊN CHỐT ĐƠN: "chốt HH2640" → khóa đôi; "đã lên đơn HH2640 <mã vận đơn>"; "hủy chốt HH2640" (xem lib/server/sale-chat.ts).
  * GIÀY CỌC: nhắn "cọc HH2475" kèm tên khách, SĐT, tiền; "bỏ cọc HH2475"; "đã lấy HH2475" (xem lib/server/deposit-chat.ts).
  * Chỉ nhóm đã được chủ shop duyệt trong /admin → Telegram mới dùng được.
  */

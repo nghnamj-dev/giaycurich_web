@@ -1,4 +1,5 @@
--- ĐƠN NHÂN VIÊN CHỐT (Instagram, Zalo...): nhắn bot "bán HH2640" kèm thông tin khách → khóa đôi ngay và ghi thành đơn DHxxxx.
+-- NHÂN VIÊN CHỐT với khách (Instagram, Zalo...): nhắn bot "chốt HH2640" → khóa đôi ngay, ghi thành đơn DHxxxx (thông tin khách không bắt buộc).
+-- Lên đơn KiotViet xong: "đã lên đơn HH2640 <mã vận đơn>" → đơn hoàn tất, giày Sold. Sau này API KiotViet gọi cùng phần sale_shipped.
 -- Chưa nhận tiền: đơn "pending", giày "Đang được giữ" tới khi có tiền hoặc nhân viên hủy. Có tiền: như đơn web đã nhận tiền.
 -- Thứ tự đưa lên: chạy file này → gộp code web. tg-bot không phải deploy lại.
 begin;
@@ -41,14 +42,14 @@ exception when others then
   return new; -- báo đơn lỗi không được làm hỏng việc đặt hàng
 end $function$;
 
--- Ghi đơn / bổ sung / hủy. p: act (sale | sale_cancel), code (mã giày hoặc DHxxxx), chat_id, ref, same (đang trả lời tin của bot → chắc chắn cùng khách),
--- customer, phone, address, delivery, pickup_date, note, price, fee, received, full. Không ghi trong tin = null.
+-- Ghi đơn / bổ sung / hủy. p: act (sale | sale_cancel | sale_shipped), code (mã giày hoặc DHxxxx), chat_id, ref, same (đang trả lời tin của bot → chắc chắn cùng khách),
+-- hold (chỉ khóa, không kèm thông tin khách), tracking (mã vận đơn), customer, phone, address, delivery, pickup_date, note, price, fee, received, full. Không ghi trong tin = null.
 -- Quyền của nhóm đã được tg_deposit kiểm tra trước.
 create or replace function public.tg_sale(p jsonb)
 returns jsonb language plpgsql security definer set search_path = '' as $$
 declare s public.products%rowtype; o public.orders%rowtype; b public.orders%rowtype; v_x record;
   v_code text := p->>'code'; v_name text := nullif(btrim(p->>'customer'), ''); v_phone text := nullif(p->>'phone', '');
-  v_got int := (p->>'received')::int; v_full boolean := coalesce((p->>'full')::boolean, false); v_total int; v_new boolean; v_late text; v_moved text; v_chats jsonb;
+  v_got int := (p->>'received')::int; v_full boolean := coalesce((p->>'full')::boolean, false); v_total int; v_new boolean; v_late text; v_hold boolean := coalesce((p->>'hold')::boolean, false); v_track text := nullif(upper(btrim(p->>'tracking')), ''); v_moved text; v_chats jsonb;
 begin
   if v_code ~ '^DH[0-9]{4,}$' then
     select product_code into v_code from public.orders where order_no = v_code and source = 'chat';
@@ -69,6 +70,16 @@ begin
     return jsonb_build_object('result', 'cancelled', 'order', to_jsonb(o), 'product', jsonb_build_object('status', s.status, 'image', s.images[1]), 'chats', v_chats);
   end if;
 
+  if p->>'act' = 'sale_shipped' then
+    if v_new then return jsonb_build_object('result', 'none'); end if;
+    perform set_config('gcr.quiet', '1', true); -- bot tự báo nhóm
+    -- chưa ghi nhận tiền nào thì amount = 0, để không tính nhầm là đã thu
+    update public.orders set tracking_no = coalesce(v_track, tracking_no), amount = case when status = 'pending' then 0 else amount end,
+      status = case when status = 'pending' then 'done' else status end where id = o.id returning * into o;
+    perform set_config('gcr.quiet', '', true);
+    return jsonb_build_object('result', 'shipped', 'order', to_jsonb(o), 'product', jsonb_build_object('status', s.status, 'image', s.images[1]), 'chats', v_chats);
+  end if;
+
   if v_new then
     select d.customer_name as name, d.phone as phone into v_x from public.deposits d where d.product_code = v_code and d.status = 'active';
     if found then return jsonb_build_object('result', 'deposit', 'who', concat_ws(' · ', v_x.name, v_x.phone)); end if;
@@ -77,12 +88,12 @@ begin
     if s.status = 'sold' then return jsonb_build_object('result', 'sold', 'sold_at', s.sold_at); end if;
     if s.status = 'held' then return jsonb_build_object('result', 'held'); end if;
     if s.locked_until > now() then return jsonb_build_object('result', 'locked', 'minutes', ceil(extract(epoch from s.locked_until - now()) / 60)); end if;
-    if v_name is null then return jsonb_build_object('result', 'need_name'); end if;
+    if v_name is null and not v_hold then return jsonb_build_object('result', 'need_name'); end if;
     o.source := 'chat'; o.product_code := s.code; o.status := 'pending'; o.price := s.price; o.paid_amount := 0; o.phone := ''; o.pay_type := 'deposit'; o.amount := 0;
     o.delivery := coalesce(p->>'delivery', 'ship'); o.shipping_fee := case when o.delivery = 'pickup' then 0 else 25000 end;
     -- khách web vừa đặt đôi này, đã hết 5 phút giữ nhưng có thể vẫn đang chuyển khoản
     select x.order_no into v_late from public.orders x where x.product_code = v_code and x.source = 'web' and x.status = 'pending' and x.created_at > now() - interval '1 hour' order by x.created_at desc limit 1;
-  elsif not coalesce((p->>'same')::boolean, false) and o.chat_ref is distinct from p->>'ref' and (case when v_phone is not null and o.phone <> '' then v_phone <> o.phone
+  elsif not coalesce((p->>'same')::boolean, false) and o.chat_ref is distinct from p->>'ref' and (case when v_hold then true when v_phone is not null and o.phone <> '' then v_phone <> o.phone
       else v_name is not null and lower(v_name) <> lower(o.customer_name) end) then
     return jsonb_build_object('result', 'taken', 'order', to_jsonb(o)); -- đã chốt cho khách khác
   end if;
@@ -90,7 +101,7 @@ begin
   if p->>'delivery' <> o.delivery then
     o.delivery := p->>'delivery'; o.shipping_fee := case when o.delivery = 'pickup' then 0 else 25000 end;
   end if;
-  o.customer_name := coalesce(v_name, o.customer_name);
+  o.customer_name := coalesce(v_name, o.customer_name, 'Chưa ghi tên');
   o.phone := coalesce(v_phone, o.phone);
   o.street := coalesce(nullif(btrim(p->>'address'), ''), o.street);
   o.note := coalesce(nullif(btrim(p->>'note'), ''), o.note);
@@ -295,13 +306,14 @@ language sql stable security definer set search_path = '' as $$
     'today', (select today from t),
     'chats', coalesce((select jsonb_agg(c.chat_id) from public.tg_chats c where c.order_notify), '[]'),
     'paid', (select jsonb_build_object('n', count(*), 'sum', coalesce(sum(coalesce(nullif(o.paid_amount, 0), o.amount)), 0))
-      from public.orders o, t where o.status in ('paid', 'holding', 'done') and (o.paid_at at time zone 'Asia/Ho_Chi_Minh')::date = t.today),
+      from public.orders o, t where o.status in ('paid', 'holding', 'done') and (o.amount > 0 or o.paid_amount > 0) and (o.paid_at at time zone 'Asia/Ho_Chi_Minh')::date = t.today),
     'deposits', (select jsonb_build_object('n', count(*), 'sum', coalesce(sum(d.amount), 0))
       from public.deposits d, t where d.status <> 'cancelled' and (d.created_at at time zone 'Asia/Ho_Chi_Minh')::date = t.today),
     'to_ship', coalesce((select jsonb_agg(jsonb_build_object('order_no', o.order_no, 'code', o.product_code, 'customer', o.customer_name) order by o.created_at)
       from public.orders o where o.status = 'paid' and o.delivery <> 'pickup' and coalesce(o.tracking_no, '') = ''), '[]'),
     'to_pay', coalesce((select jsonb_agg(jsonb_build_object('order_no', o.order_no, 'code', o.product_code, 'customer', o.customer_name) order by o.created_at)
-      from public.orders o where o.source = 'chat' and o.status = 'pending'), '[]'),
+      from public.orders o where o.source = 'chat' and o.status = 'pending'
+        and not exists (select 1 from public.products q where q.code = o.product_code and q.status = 'sold')), '[]'), -- file KiotViet đã báo hết tồn = đã lên đơn
     'due', public.deposits_due()->'items');
 $$;
 
@@ -320,7 +332,7 @@ begin
     if not coalesce(v_ok, false) then return jsonb_build_object('result', 'not_allowed'); end if;
   end if;
   if v_act = 'summary' then return public.tg_day_summary(); end if;
-  if v_act in ('sale', 'sale_cancel') then return public.tg_sale(p); end if; -- đơn nhân viên chốt
+  if v_act in ('sale', 'sale_cancel', 'sale_shipped') then return public.tg_sale(p); end if; -- đơn nhân viên chốt
   if v_act not in ('open', 'done', 'cancelled', 'extend') then raise exception 'bad_act'; end if;
 
   -- Đơn web: hẹn lại, bỏ cọc, đã lấy (theo mã đơn DHxxxx, hoặc mã giày khi đôi đó không có phiếu cọc ghi tay)

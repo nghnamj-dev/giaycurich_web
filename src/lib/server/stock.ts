@@ -11,7 +11,6 @@ import { vnd } from "@/lib/format";
 import { kickBatch, releaseHolds } from "./batch";
 import { botDb } from "./sb-admin";
 import { queueKiotViet } from "./kiotviet-queue";
-import { saleForm } from "./sale-chat";
 import { downloadFile, reply } from "./telegram";
 
 export type StockCommand = { sold: boolean; codes: string[]; unclear?: boolean };
@@ -41,7 +40,7 @@ type SetItem = { code: string; result: string; name?: string; size?: number; ord
 
 export async function setStock(chatId: number, cmd: StockCommand, msgId: number) {
   const word = cmd.sold ? "bán" : "mở lại";
-  if (cmd.unclear) return reply(chatId, `Mình chưa đổi gì. Muốn đổi thì nhắn đúng lệnh và mã, không thêm chữ khác: ${word} ${cmd.codes[0]}` + (cmd.sold ? `\n\nGhi đơn cho khách thì nhắn theo mẫu:\n${saleForm(cmd.codes[0])}` : ""), msgId);
+  if (cmd.unclear) return reply(chatId, `Mình chưa đổi gì. Muốn đổi thì nhắn đúng lệnh và mã, không thêm chữ khác: ${word} ${cmd.codes[0]}` + (cmd.sold ? `\n\nKhóa đôi cho khách vừa chốt thì nhắn: chốt ${cmd.codes[0]}` : ""), msgId);
   try {
     const { items } = await botDb<{ items: SetItem[] }>("stock_set", { codes: cmd.codes, sold: cmd.sold });
     await reply(chatId, items.map((i) => stockLine(i, cmd.sold)).join("\n\n"), msgId);
@@ -61,7 +60,7 @@ function stockLine(i: SetItem, sold: boolean): string {
     case "deposit": return sold
       ? `✋ ${shoe} đang có khách cọc. Chưa đổi gì.\nKhách đó tới lấy: nhắn "đã lấy ${i.code}".\nBán cho người khác: nhắn "bỏ cọc ${i.code}" trước, rồi nhắn lại.`
       : `✋ ${shoe} đang có khách cọc. Chưa đổi gì.\nKhách bỏ thì nhắn "bỏ cọc ${i.code}", web tự mở bán lại.`;
-    case "order_chat": return `✋ ${shoe} đã chốt cho khách, đơn ${i.order_no}, đang chờ tiền. Chưa đổi gì.\nNhận tiền rồi: nhắn "bán ${i.code}" kèm dòng "Đã nhận: 200k" (hoặc "đã trả đủ").\nKhách không lấy: nhắn "hủy bán ${i.code}".`;
+    case "order_chat": return `✋ ${shoe} đã chốt cho khách Instagram/Zalo, đơn ${i.order_no}. Chưa đổi gì, ĐỪNG bán cho người khác.\nĐã lên đơn KiotViet: nhắn "đã lên đơn ${i.code}" kèm mã vận đơn.\nKhách không lấy: nhắn "hủy chốt ${i.code}".`;
     case "order_holding": return sold
       ? `✋ ${shoe} đang giữ cho khách web, đơn ${i.order_no}. Chưa đổi gì.\nKhách đó tới lấy: vào Đơn hàng, đổi đơn sang "Hoàn tất".\nBán cho người khác: hủy đơn ${i.order_no} trước, rồi nhắn lại.`
       : `✋ ${shoe} đang giữ cho khách web, đơn ${i.order_no}. Chưa đổi gì.\nKhách bỏ thì vào Đơn hàng, đổi đơn sang "Hủy", web tự mở bán lại.`;
