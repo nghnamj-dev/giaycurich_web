@@ -23,7 +23,7 @@ import { depositAllowed, depositCommand, runDeposit } from "@/lib/server/deposit
 import { importFile, isSheet, setStock, stockCommand } from "@/lib/server/stock";
 
 export const runtime = "nodejs";
-export const maxDuration = 120;
+export const maxDuration = 180;
 
 type Msg = {
   message_id: number; chat: { id: number; title?: string; type: string; first_name?: string; username?: string };
@@ -182,6 +182,20 @@ async function waitPhotos(r: Range) {
   }
 }
 
+/** Nhắn mã trước: chờ ảnh gửi ngay sau mã (tối đa ~60 giây), rồi chờ về đủ. Trả về có ảnh hay không. */
+async function waitAfter(r: Ref & { code: string }) {
+  let last = 0, stable = 0;
+  for (let t = 0; t < 40; t++) {
+    const { photos } = await botDb<{ photos: Photo[] }>("claim_after", { ...r, dry: true }).catch(() => ({ photos: [] as Photo[] }));
+    const n = photos.length;
+    if (n > 0 && n === last) { if (++stable >= 2) return true; } else stable = 0;
+    if (n === 0 && t >= 30) return false; // ~60 giây không thấy ảnh nào
+    last = n;
+    await sleep(2000);
+  }
+  return last > 0;
+}
+
 type Turn = { state: "busy" | "none" | "claim" | "move"; code: string; old: string | null; group: string | null };
 type Ref = { chat_id: number; from_id: number | null; message_id: number };
 
@@ -214,13 +228,18 @@ const getProduct = (code: string) => botDb<{ product: Product | null }>("product
 /** Tin mã mới: lấy ảnh phía trên mã rồi up, hoặc giữ chờ file Excel. Trả về mã đã nhận ảnh (null = chưa có ảnh). */
 async function claim(ref: Ref, turn: Turn, fromCaption: boolean, origin: string, say: Say): Promise<string | null> {
   const { code } = turn;
-  const { photos, error } = await botDb<{ photos: Photo[]; error?: string }>("claim_range", { ...ref, code, media_group_id: turn.group });
+  let { photos, error } = await botDb<{ photos: Photo[]; error?: string }>("claim_range", { ...ref, code, media_group_id: turn.group });
   if (error) { await say(`⚠️ Lỗi: ${error}`); return null; }
+  if (!photos?.length && !fromCaption && await waitAfter({ ...ref, code })) {
+    // nhắn mã trước rồi mới gửi ảnh: lấy ảnh nằm ngay sau mã
+    ({ photos, error } = await botDb<{ photos: Photo[]; error?: string }>("claim_after", { ...ref, code }));
+    if (error) { await say(`⚠️ Lỗi: ${error}`); return null; }
+  }
   const prod = await getProduct(code);
   if (!photos?.length) {
     if (!prod && fromCaption) return null;
     await say(prod
-      ? `📷 Chưa thấy ảnh nào cho ${code}. Gửi ảnh của đôi này trước, rồi nhắn mã ngay bên dưới.\n${EDIT_TIP}`
+      ? `📷 Chưa thấy ảnh nào cho ${code}, cả phía trên lẫn ngay sau mã. Gửi ảnh của đôi này rồi nhắn lại mã ngay bên dưới.\n${EDIT_TIP}`
       : `❓ Mã ${code} chưa có trên web và mình chưa thấy ảnh nào phía trên mã. Gửi ảnh trước rồi nhắn mã ngay bên dưới, hoặc thả file Excel có mã này vào nhóm.\n${EDIT_TIP}`);
     return null;
   }
