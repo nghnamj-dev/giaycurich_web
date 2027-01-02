@@ -11,6 +11,7 @@
  * Mã CHƯA CÓ trên web: bot giữ ảnh theo mã (bảng tg_holds), khi file Excel hoặc /admin thêm mã đó thì tự up.
  * CẬP NHẬT KHO: nhắn "bán HH2475" / "mở lại HH2475" (nhiều mã cách nhau dấu cách), hoặc thả file .xlsx KiotViet vào nhóm
  * (xem lib/server/stock.ts).
+ * NHÂN VIÊN CHỐT ĐƠN: "chốt HH2640" → khóa đôi; "đã lên đơn HH2640 <mã vận đơn>"; "hủy chốt HH2640" (xem lib/server/sale-chat.ts).
  * GIÀY CỌC: nhắn "cọc HH2475" kèm tên khách, SĐT, tiền; "bỏ cọc HH2475"; "đã lấy HH2475" (xem lib/server/deposit-chat.ts).
  * Chỉ nhóm đã được chủ shop duyệt trong /admin → Telegram mới dùng được.
  */
@@ -20,6 +21,7 @@ import { botToken, ensureUpdates, igReady, reply, webhookSecret } from "@/lib/se
 import { uploadPair, type PairResult } from "@/lib/server/pair";
 import { kickBatch, releaseHolds } from "@/lib/server/batch";
 import { depositAllowed, depositCommand, runDeposit } from "@/lib/server/deposit-chat";
+import { runSale, saleCommand } from "@/lib/server/sale-chat";
 import { importFile, isSheet, setStock, stockCommand } from "@/lib/server/stock";
 
 export const runtime = "nodejs";
@@ -29,7 +31,7 @@ type Msg = {
   message_id: number; chat: { id: number; title?: string; type: string; first_name?: string; username?: string };
   from?: { id: number; is_bot?: boolean }; text?: string; caption?: string;
   photo?: { file_id: string; width: number; height: number }[]; media_group_id?: string;
-  reply_to_message?: { text?: string; from?: { is_bot?: boolean } };
+  reply_to_message?: { text?: string; caption?: string; from?: { is_bot?: boolean } };
   document?: { file_id: string; mime_type?: string; file_name?: string; file_size?: number };
 };
 
@@ -56,7 +58,7 @@ function command(text?: string): "start" | "done" | "cancel" | null {
   return null;
 }
 
-const botText = (m: Msg) => (m.reply_to_message?.from?.is_bot ? m.reply_to_message.text : undefined);
+const botText = (m: Msg) => (m.reply_to_message?.from?.is_bot ? m.reply_to_message.text ?? m.reply_to_message.caption : undefined);
 
 export async function POST(req: Request) {
   if (!botToken() || req.headers.get("x-telegram-bot-api-secret-token") !== webhookSecret()) {
@@ -79,8 +81,13 @@ export async function POST(req: Request) {
   const chat = await botDb<{ approved: boolean; isNew?: boolean }>("chat", { chat_id: chatId, title });
 
   // trả lời (Reply) tin của bot thì bot biết đang nói đôi nào
-  const deposit = depositCommand(m.text ?? m.caption, undefined, botText(m)); // chú thích ảnh cũng được, vd. ảnh chụp chuyển khoản
+  const sale = saleCommand(m.text ?? m.caption, undefined, botText(m), !chat.approved);
+  const deposit = sale ? null : depositCommand(m.text ?? m.caption, undefined, botText(m)); // chú thích ảnh cũng được, vd. ảnh chụp chuyển khoản
   if (!chat.approved) {
+    if (sale && await depositAllowed(chatId)) { // nhóm nhận báo đơn cũng chốt đơn được
+      after(() => runSale(chatId, sale, m.message_id));
+      return Response.json({ ok: true });
+    }
     if (deposit && await depositAllowed(chatId)) {
       after(() => runDeposit(chatId, deposit, m.message_id));
       return Response.json({ ok: true });
@@ -92,6 +99,10 @@ export async function POST(req: Request) {
   }
 
   // 0) Cập nhật kho: lệnh "bán"/"mở lại" (kể cả ghi ở chú thích ảnh, vd. ảnh hóa đơn → ảnh đó không phải ảnh giày) và file KiotViet
+  if (sale) {
+    after(() => runSale(chatId, sale, m.message_id));
+    return Response.json({ ok: true });
+  }
   if (deposit) {
     after(() => runDeposit(chatId, deposit, m.message_id));
     return Response.json({ ok: true });
@@ -146,8 +157,13 @@ async function edited(m: Msg, origin: string) {
   const chatId = m.chat.id;
   const { approved } = await botDb<{ approved: boolean }>("chat", { chat_id: chatId, title: m.chat.title ?? null });
   const text = m.text ?? m.caption;
-  const deposit = depositCommand(text, undefined, botText(m));
-  if (!approved && !(deposit && await depositAllowed(chatId))) return; // tin cọc ghi thiếu, bấm Sửa cho đủ → ghi; đã ghi rồi thì bot chỉ báo "đang có khách cọc"
+  const sale = saleCommand(text, undefined, botText(m), !approved);
+  const deposit = sale ? null : depositCommand(text, undefined, botText(m));
+  if (!approved && !((sale || deposit) && await depositAllowed(chatId))) return; // tin cọc ghi thiếu, bấm Sửa cho đủ → ghi; đã ghi rồi thì bot chỉ báo "đang có khách cọc"
+  if (sale) { // sửa tin chốt đơn: bổ sung / sửa vào đúng đơn đó
+    after(() => runSale(chatId, sale, m.message_id));
+    return;
+  }
   if (deposit) {
     // "thêm 3 ngày" cộng từ hạn cũ, sửa tin mà làm lại thì cộng 2 lần
     if (deposit.act === "extend" && deposit.from_due) after(() => reply(chatId, "ℹ️ Sửa tin \"thêm ... ngày\" thì bot không cộng lại. Nhắn tin mới kiểu \"hẹn lại ngày 10/1\" giúp mình.", m.message_id));

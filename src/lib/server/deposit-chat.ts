@@ -29,14 +29,14 @@ export type DepositCommand =
 
 const CODE = "[a-z][a-z0-9._-]*\\d[a-z0-9._-]*";
 /** Bỏ dấu nhưng GIỮ NGUYÊN số ký tự, để cắt lại đúng chữ gốc (tên khách còn dấu). */
-const plain = (s: string) => [...s].map((c) => { const p = c.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/đ/g, "d"); return p.length === c.length ? p : c; }).join("");
-const vnToday = () => new Date(Date.now() + 7 * 3600_000).toISOString().slice(0, 10);
+export const plain = (s: string) => [...s].map((c) => { const p = c.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/đ/g, "d"); return p.length === c.length ? p : c; }).join("");
+export const vnToday = () => new Date(Date.now() + 7 * 3600_000).toISOString().slice(0, 10);
 
 const addDays = (day: string, n: number) => new Date(Date.parse(day) + n * 86400_000).toISOString().slice(0, 10);
 /** Ngày viết trong tin: 20/1, 20/01/2027, 20-1, hôm nay, hôm qua, mai. */
-const DATE = "(?:(hom nay|hom qua|(?:ngay )?mai)(?![a-z0-9])|(\\d{1,2})[/.-](\\d{1,2})(?:[/.-](\\d{4}|\\d{2}))?(?!\\d))";
+export const DATE = "(?:(hom nay|hom qua|(?:ngay )?mai)(?![a-z0-9])|(\\d{1,2})[/.-](\\d{1,2})(?:[/.-](\\d{4}|\\d{2}))?(?!\\d))";
 /** Không ghi năm: "after" = ngày gần nhất từ mốc trở đi (ngày lấy), "before" = gần nhất tính tới mốc (ngày cọc). Ngày không có thật → null. */
-function dayFrom([word, dd, mm, yy]: (string | undefined)[], base: string, dir: "after" | "before", today: string) {
+export function dayFrom([word, dd, mm, yy]: (string | undefined)[], base: string, dir: "after" | "before", today: string) {
   if (word) return word === "hom nay" ? today : addDays(today, word === "hom qua" ? -1 : 1);
   const make = (y: number) => {
     const t = new Date(Date.UTC(y, Number(mm) - 1, Number(dd)));
@@ -178,7 +178,7 @@ export function depositCommand(text?: string, today = vnToday(), replied?: strin
 }
 
 type Dep = { deposit_date: string; product_code: string; product_name: string; size_eu: number | null; price: number | null; customer_name: string; phone: string | null; amount: number; due_date: string; note: string | null };
-type Ord = { order_no: string; product_code: string; product_name: string; size_eu: number | null; customer_name: string; phone: string; status: string };
+type Ord = { order_no: string; product_code: string; product_name: string; size_eu: number | null; customer_name: string; phone: string; status: string; source?: string };
 type Result = { order?: Ord; old_due?: string; due?: string; result: string; deposit?: Dep; order_no?: string | null; no_photo?: boolean; off_web?: boolean; product_status?: string };
 
 const d = (iso: string) => iso.split("-").reverse().join("/");
@@ -228,6 +228,7 @@ export function resultText(cmd: Exclude<DepositCommand, { act: "unclear" | "no_c
     case "already": return `☑️ ${shoe} đang có khách cọc rồi: ${who}, đã cọc ${vnd(x!.amount)}, ngày lấy ${d(x!.due_date)}. Chưa đổi gì.\nKhách này bỏ thì nhắn "bỏ cọc ${code}" trước, rồi ghi khách mới.`;
     case "none": return `❓ ${code} không có khách nào đang cọc. Chưa đổi gì.`;
     case "web_order": return `✋ ${code} đang giữ cho khách web, đơn ${r.order_no}. Chưa đổi gì. Vào trang quản trị → Đơn hàng để xử lý.`;
+    case "deposit_chat_order": return `✋ ${code} đã được chốt cho khách. Chưa ghi cọc. Khách đó không lấy thì nhắn "hủy chốt ${code}" trước.`;
     case "deposit_sold": return `✋ ${code} trên web đang ghi Đã bán, chưa ghi cọc. Nếu nhầm thì nhắn "mở lại ${code}" trước.`;
     case "deposit_locked": return `✋ Có khách web đang chuyển khoản đôi ${code}. Chờ 5 phút rồi nhắn lại.`;
     case "deposits_max_1_month": return `✋ Chưa ghi cọc ${code}: ngày lấy phải trong vòng 1 tháng kể từ ngày cọc. Sửa lại, hoặc bỏ dòng Ngày lấy để giữ đủ 1 tháng.`;
@@ -239,7 +240,7 @@ export function resultText(cmd: Exclude<DepositCommand, { act: "unclear" | "no_c
 function orderText(cmd: Exclude<DepositCommand, { act: "unclear" | "no_code" }>, r: Result, o: Ord): string {
   const shoe = `Đơn ${o.order_no} · ${o.product_code} (${o.product_name}${o.size_eu ? `, size ${fmtSize(Number(o.size_eu))}` : ""})`;
   if (r.result === "order_full") return `✋ ${shoe}: khách đã trả đủ tiền nên chưa đổi gì. Vào trang quản trị → Đơn hàng để xử lý.`;
-  if (r.result === "order_status") return `❓ ${shoe} ${o.status === "done" ? "đã hoàn tất" : o.status === "cancelled" ? "đã hủy" : "chưa nhận tiền"}. Chưa đổi gì.`;
+  if (r.result === "order_status") return `❓ ${shoe} ${o.status === "done" ? "đã hoàn tất" : o.status === "cancelled" ? "đã hủy" : "chưa nhận tiền"}. Chưa đổi gì.${o.status === "pending" && o.source === "chat" ? ` Khách không lấy thì nhắn "hủy chốt ${o.product_code}".` : ""}`;
   if (cmd.act === "done") return `✅ ${shoe}: ${o.customer_name} đã lấy. Đơn chuyển sang Hoàn tất, giày là ĐÃ BÁN trên web.`;
   if (cmd.act === "cancelled") return `✅ ${shoe}: ${o.customer_name} bỏ cọc. Đơn đã hủy, giày MỞ BÁN LẠI trên web.`;
   return `📅 ${shoe}: đã hẹn lại.\nKhách: ${o.customer_name} · ${o.phone}\nNgày lấy mới: ${d(r.due!)} (trước là ${d(r.old_due!)}). Mình sẽ nhắc trước 1 ngày.`;

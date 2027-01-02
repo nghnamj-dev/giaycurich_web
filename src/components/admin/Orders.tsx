@@ -10,7 +10,7 @@ export type Order = {
   customer_name: string; phone: string; delivery: "ship" | "pickup" | "sameday";
   province: string | null; ward: string | null; street: string | null; pickup_date: string | null; note: string | null;
   pay_type: "deposit" | "full"; amount: number; paid_amount: number; shipping_fee: number; transfer_content: string;
-  status: Status; admin_note: string | null; tracking_no: string | null; created_at: string;
+  status: Status; admin_note: string | null; tracking_no: string | null; created_at: string; source?: "web" | "chat";
 };
 type Status = "pending" | "paid" | "holding" | "done" | "cancelled";
 
@@ -21,13 +21,15 @@ export const STATUS: Record<Status, { label: string; hint: string }> = {
   done: { label: "Hoàn tất", hint: "Khách đã nhận giày" },
   cancelled: { label: "Hủy", hint: "Giày mở bán lại" },
 };
-const DELIVERY = { ship: "Giao tận nơi (25k)", pickup: "Lấy tại shop", sameday: "Giao trong ngày" };
+const DELIVERY = { ship: "Giao tận nơi", pickup: "Lấy tại shop", sameday: "Giao trong ngày" };
 const FILTERS: { k: "issue" | "overdue" | Status | "all"; label: string }[] = [
   { k: "issue", label: "Có vấn đề" }, { k: "paid", label: "Chờ giao" }, { k: "overdue", label: "Giữ quá hạn" },
   { k: "pending", label: "Chờ CK" }, { k: "holding", label: "Đang giữ" }, { k: "done", label: "Hoàn tất" },
   { k: "cancelled", label: "Hủy" }, { k: "all", label: "Tất cả" },
 ];
 
+const unpaidChat = (o: Order) => o.source === "chat" && o.status === "pending"; // nhân viên chốt, `amount` mới là số ít nhất phải chuyển
+const shipText = (o: Order) => `${DELIVERY[o.delivery]}${o.delivery === "ship" ? ` (ship ${vnd(o.shipping_fee)})` : ""}`;
 const today = () => new Date(Date.now() + 7 * 3600_000).toISOString().slice(0, 10); // ngày theo giờ VN
 const dt = (iso: string) => {
   const v = new Date(new Date(iso).getTime() + 7 * 3600_000).toISOString(); // giờ VN
@@ -54,14 +56,16 @@ const addr = (o: Order) => [o.street, o.ward, o.province].filter(Boolean).join("
 export function orderText(o: Order) {
   const lines = [
     `Đơn ${o.order_no} · ${dt(o.created_at)}`,
-    `Khách: ${o.customer_name} · ${o.phone}`,
+    `Khách: ${o.customer_name} · ${o.phone || "chưa có SĐT"}`,
     `Giày: ${o.product_code} · ${o.product_name} · EU ${o.size_eu} · ${vnd(o.price)}`,
-    `Nhận: ${DELIVERY[o.delivery]}${o.delivery === "pickup" && o.pickup_date ? ` · hẹn lấy ${d(o.pickup_date)}` : ""}`,
+    `Nhận: ${shipText(o)}${o.delivery === "pickup" && o.pickup_date ? ` · hẹn lấy ${d(o.pickup_date)}` : ""}`,
   ];
   if (o.delivery !== "pickup") lines.push(`Địa chỉ: ${addr(o)}`);
-  lines.push(`Thanh toán: ${o.pay_type === "deposit" ? "Cọc" : "Trả đủ"} ${vnd(o.amount)} (ND: ${o.transfer_content})`);
+  if (unpaidChat(o)) lines.push("Thanh toán: chưa nhận tiền");
+  else lines.push(`Thanh toán: ${o.pay_type === "deposit" ? "Cọc" : "Trả đủ"} ${vnd(o.amount)} (ND: ${o.transfer_content})`);
   const total = o.price + o.shipping_fee;
-  if (total > o.amount) lines.push(`Còn thu khi nhận: ${vnd(total - o.amount)}`);
+  const rest = unpaidChat(o) ? total : total - o.amount;
+  if (rest > 0) lines.push(`Còn thu khi nhận: ${vnd(rest)}`);
   if (o.note) lines.push(`Ghi chú: ${o.note}`);
   return lines.join("\n");
 }
@@ -162,6 +166,7 @@ export function Orders({ role, onStatus }: { role: Role; onStatus?: () => void }
             <header>
               <b>{o.order_no}</b>
               <span className="adm-tag">{STATUS[o.status].label}</span>
+              {o.source === "chat" && <span className="adm-tag">NV chốt</span>}
               {needsRefund(o) && <span className="adm-tag adm-tag--red">Cần hoàn tiền</span>}
               {!needsRefund(o) && extra(o) > 0 && <span className="adm-tag adm-tag--red">Chuyển dư {vnd(extra(o))}</span>}
               {isShort(o) && <span className="adm-tag adm-tag--red">Chuyển thiếu</span>}
@@ -170,10 +175,10 @@ export function Orders({ role, onStatus }: { role: Role; onStatus?: () => void }
             </header>
             <div className="adm-order__info">
               <dl>
-                <dt>Khách</dt><dd>{o.customer_name} · <a href={`tel:${o.phone}`}>{o.phone}</a> · <a href={`https://zalo.me/${o.phone}`} target="_blank" rel="noopener">Zalo</a></dd>
+                <dt>Khách</dt><dd>{o.customer_name} · {o.phone ? <><a href={`tel:${o.phone}`}>{o.phone}</a> · <a href={`https://zalo.me/${o.phone}`} target="_blank" rel="noopener">Zalo</a></> : "chưa có SĐT"}</dd>
                 <dt>Giày</dt><dd><a href={`/vi/giay/${o.product_code}`} target="_blank">{o.product_code}</a> · {o.product_name} · EU {o.size_eu} · {vnd(o.price)}</dd>
-                <dt>Nhận</dt><dd>{DELIVERY[o.delivery]}{o.delivery === "pickup" && o.pickup_date ? ` · hẹn ${d(o.pickup_date)}` : ""}{o.delivery !== "pickup" ? <><br />{addr(o)}</> : null}</dd>
-                <dt>Tiền</dt><dd>{o.pay_type === "deposit" ? "Cọc" : "Trả đủ"} <b>{vnd(o.amount)}</b> · ND <code>{o.transfer_content}</code>{o.price + o.shipping_fee > o.amount ? ` · còn thu ${vnd(o.price + o.shipping_fee - o.amount)}` : ""}</dd>
+                <dt>Nhận</dt><dd>{shipText(o)}{o.delivery === "pickup" && o.pickup_date ? ` · hẹn ${d(o.pickup_date)}` : ""}{o.delivery !== "pickup" ? <><br />{addr(o) || "Chưa có địa chỉ"}</> : null}</dd>
+                <dt>Tiền</dt><dd>{unpaidChat(o) ? <><b>Chưa nhận tiền</b> · ND <code>{o.transfer_content}</code> · tổng {vnd(o.price + o.shipping_fee)}</> : <>{o.pay_type === "deposit" ? "Cọc" : "Trả đủ"} <b>{vnd(o.amount)}</b> · ND <code>{o.transfer_content}</code>{o.price + o.shipping_fee > o.amount ? ` · còn thu ${vnd(o.price + o.shipping_fee - o.amount)}` : ""}</>}</dd>
                 {o.note && <><dt>Ghi chú</dt><dd>{o.note}</dd></>}
               </dl>
               {covers?.[o.product_code]

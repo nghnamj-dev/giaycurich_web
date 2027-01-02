@@ -6,7 +6,7 @@ export type OrderRow = {
   customer_name: string; phone: string; delivery: "ship" | "pickup" | "sameday";
   province: string | null; ward: string | null; street: string | null; pickup_date: string | null; note: string | null;
   pay_type: "deposit" | "full"; amount: number; shipping_fee: number | null; paid_amount?: number | null;
-  transfer_content: string | null; status: string; created_at: string;
+  transfer_content: string | null; status: string; created_at: string; source?: "web" | "chat";
 };
 
 /** Cài đặt lấy từ bảng notify_settings (database gửi kèm mỗi lần). */

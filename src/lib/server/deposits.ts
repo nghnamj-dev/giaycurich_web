@@ -54,7 +54,7 @@ export async function remindDeposits() {
 }
 
 type Sum = { n: number; sum: number };
-export type Summary = { today: string; chats: number[]; paid: Sum; deposits: Sum; to_ship: { order_no: string; code: string; customer: string }[]; due: DueItem[] };
+export type Summary = { today: string; chats: number[]; paid: Sum; deposits: Sum; to_ship: { order_no: string; code: string; customer: string }[]; to_pay?: { order_no: string; code: string; customer: string }[]; due: DueItem[] };
 
 /** Tổng kết cuối ngày cho nhóm đơn hàng. */
 export function summaryText(s: Summary) {
@@ -63,9 +63,10 @@ export function summaryText(s: Summary) {
   const line = (i: DueItem) => `${i.order_no ? `${i.order_no} · ` : ""}${i.code} · ${i.customer} · hạn ${d(i.due)}`;
   return [
     `📊 Tổng kết ngày ${d(s.today)}`,
-    [`Đơn web đã nhận tiền: ${s.paid.n}${s.paid.n ? `, tổng ${vnd(s.paid.sum)}` : ""}`,
+    [`Đơn đã nhận tiền: ${s.paid.n}${s.paid.n ? `, tổng ${vnd(s.paid.sum)}` : ""}`,
       `Cọc ghi tay: ${s.deposits.n}${s.deposits.n ? `, tổng ${vnd(s.deposits.sum)}` : ""}`].join("\n"),
     ...(s.to_ship.length ? [[`📦 Chưa gửi hàng (${s.to_ship.length}):`, ...list(s.to_ship.map((o) => `${o.order_no} · ${o.code} · ${o.customer}`))].join("\n")] : ["📦 Không còn đơn nào chờ gửi."]),
+    ...(s.to_pay?.length ? [[`🔒 Đã chốt, chưa lên đơn (${s.to_pay.length}):`, ...list(s.to_pay.map((o) => `${o.order_no} · ${o.code} · ${o.customer}`))].join("\n")] : []),
     ...(soon.length ? [[`⏰ Cọc tới hạn hôm nay hoặc ngày mai (${soon.length}):`, ...list(soon.map(line))].join("\n")] : []),
     ...(late.length ? [[`🔴 Cọc quá hạn (${late.length}):`, ...list(late.map(line))].join("\n")] : []),
   ].join("\n\n");
