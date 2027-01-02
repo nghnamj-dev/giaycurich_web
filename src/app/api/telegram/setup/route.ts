@@ -1,6 +1,6 @@
 /** Chủ shop bấm "Kết nối bot" trong /admin → báo Telegram gửi tin về web (setWebhook). GET = xem tình trạng. */
 import { requireOwner } from "@/lib/server/sb-admin";
-import { botToken, tg, webhookSecret } from "@/lib/server/telegram";
+import { botToken, tg, UPDATES, webhookSecret } from "@/lib/server/telegram";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -34,7 +34,7 @@ export async function POST(req: Request) {
   if (!botToken()) return Response.json({ error: "no_token" }, { status: 400 });
   try {
     const url = `${new URL(req.url).origin}/api/telegram`;
-    await tg("setWebhook", { url, secret_token: webhookSecret(), allowed_updates: ["message"], drop_pending_updates: false });
+    await tg("setWebhook", { url, secret_token: webhookSecret(), allowed_updates: UPDATES, drop_pending_updates: false });
     const me = await tg<{ username: string }>("getMe");
     return Response.json({ ok: true, bot: me.username, url });
   } catch (e) {

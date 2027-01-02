@@ -23,7 +23,7 @@ export const site = {
   },
   tiktok: "",               // TODO: link TikTok
   shippingFee: 25000,
-  deposit: 100000,
+  deposit: 100000, // tiền cọc tối thiểu, khách tự nhập số lớn hơn được (đổi thì sửa cả hàm place_order)
   soldHideAfterDays: 14,
   newArrivalDays: 7,
 };

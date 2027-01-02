@@ -6,13 +6,27 @@ export const botToken = () => process.env.TELEGRAM_BOT_TOKEN || "";
 /** Mật khẩu riêng Telegram gửi kèm mỗi lần báo tin; suy ra từ token nên không cần cài thêm. */
 export const webhookSecret = () => createHash("sha256").update(`gcr-webhook:${botToken()}`).digest("hex").slice(0, 48);
 
+export class TgError extends Error {
+  constructor(message: string, readonly migrateTo?: number) { super(message); }
+}
+
 export async function tg<T = unknown>(method: string, body?: Record<string, unknown>): Promise<T> {
   const res = await fetch(`https://api.telegram.org/bot${botToken()}/${method}`, {
     method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body ?? {}), cache: "no-store",
   });
-  const json = (await res.json()) as { ok: boolean; result: T; description?: string };
-  if (!json.ok) throw new Error(json.description || `telegram_${method}_failed`);
+  const json = (await res.json()) as { ok: boolean; result: T; description?: string; parameters?: { migrate_to_chat_id?: number } };
+  if (!json.ok) throw new TgError(json.description || `telegram_${method}_failed`, json.parameters?.migrate_to_chat_id);
   return json.result;
+}
+
+/** Nhắn vào 1 nhóm/người. Telegram đổi số nhóm khi nhóm được nâng cấp → gửi lại vào số mới. */
+export async function sendText(chat_id: number, text: string) {
+  const body = { text, link_preview_options: { is_disabled: true } };
+  try { await tg("sendMessage", { chat_id, ...body }); }
+  catch (e) {
+    if (!(e instanceof TgError) || !e.migrateTo) throw e;
+    await tg("sendMessage", { chat_id: e.migrateTo, ...body });
+  }
 }
 
 export async function downloadFile(fileId: string): Promise<Buffer> {
@@ -20,6 +34,21 @@ export async function downloadFile(fileId: string): Promise<Buffer> {
   const res = await fetch(`https://api.telegram.org/file/bot${botToken()}/${f.file_path}`, { cache: "no-store" });
   if (!res.ok) throw new Error(`download_${res.status}`);
   return Buffer.from(await res.arrayBuffer());
+}
+
+/** Các loại tin Telegram gửi về web: tin mới + tin vừa được sửa (để đổi mã nhầm). */
+export const UPDATES = ["message", "edited_message"];
+let checked = false;
+/** Bot kết nối từ trước chỉ nhận tin mới → tự đăng ký thêm tin đã sửa, khỏi phải bấm "Kết nối lại". Mỗi máy chủ kiểm tra 1 lần. */
+export async function ensureUpdates() {
+  if (checked) return;
+  checked = true;
+  try {
+    const info = await tg<{ url: string; allowed_updates?: string[] }>("getWebhookInfo");
+    if (info.url && info.allowed_updates && !UPDATES.every((u) => info.allowed_updates!.includes(u))) {
+      await tg("setWebhook", { url: info.url, secret_token: webhookSecret(), allowed_updates: UPDATES, drop_pending_updates: false });
+    }
+  } catch (e) { checked = false; console.error("[telegram] đăng ký tin sửa lỗi", (e as Error).message); }
 }
 
 /** Đôi vừa có ảnh lần đầu là có sẵn bài trong /admin → Đăng Instagram → Chờ duyệt. */

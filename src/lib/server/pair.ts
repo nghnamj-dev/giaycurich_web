@@ -25,7 +25,7 @@ export async function uploadPair(code: string, fileIds: string[], cutTimeoutMs =
   const base = { urls, failed, shown: false, hidden: false, cut: false };
   if (!urls.length) return { ...base, ok: false, error: "upload_failed" };
 
-  const fin = await botDb<{ ok: boolean; error?: string; shown: boolean; hidden: boolean }>("finish", { code, urls })
+  const fin = await botDb<{ ok: boolean; error?: string; shown: boolean; hidden: boolean }>("finish", { code, urls, file_ids: fileIds })
     .catch((e) => ({ ok: false, error: (e as Error).message, shown: false, hidden: false }));
   if (!fin.ok) return { ...base, ok: false, error: fin.error || "finish_failed" };
 

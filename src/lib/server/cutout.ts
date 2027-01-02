@@ -7,6 +7,7 @@ import path from "node:path";
 import { readFile } from "node:fs/promises";
 import sharp from "sharp";
 import type * as OrtNS from "onnxruntime-web";
+import { cleanMask } from "@/lib/cutmask";
 import { botDb } from "./sb-admin";
 
 const SIDE = 1024;
@@ -44,6 +45,7 @@ export async function removeBackground(input: Buffer): Promise<Buffer> {
   for (let i = 0; i < n; i++) { if (m[i] < lo) lo = m[i]; if (m[i] > hi) hi = m[i]; }
   const mask = Buffer.alloc(n);
   for (let i = 0; i < n; i++) mask[i] = Math.round(((m[i] - lo) / (hi - lo + 1e-8)) * 255);
+  if (!cleanMask(mask, SIDE, SIDE)) throw new Error("no_shoe_found");
 
   // ảnh gốc (tối đa 1200px) + mặt nạ cùng cỡ
   const base = img.clone().removeAlpha().resize(OUT_MAX, OUT_MAX, { fit: "inside", withoutEnlargement: true });
