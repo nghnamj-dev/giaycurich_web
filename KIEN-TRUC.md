@@ -19,26 +19,7 @@ Nguồn: mình đọc code trong repo. Một phần quy tắc nằm trong cơ s�
 
 ### Các phần nối với nhau
 
-```
-   KHÁCH              NHÂN VIÊN, CHỦ SHOP            MÁY TIỆM
-     |                  |            |                  |
-  web /vi /en        /admin     nhóm Telegram        app GCR
-     |                  |            |                  |
-     +---------+--------+------------+---------+--------+
-               |                               |
-               v                               v
-     +------------------------------------------------+
-     |  WEB (Next.js, chạy trên Vercel)               |
-     |  trang web + các cổng nhận tin ở /api          |
-     +------------------------------------------------+
-               |
-               v
-     +------------------------------------------------+
-     |  SUPABASE                                      |
-     |  giày, đơn, phiếu cọc, tài khoản, kho ảnh      |
-     |  và các quy tắc khóa giày, khớp tiền, đổi Sold |
-     +------------------------------------------------+
-```
+![Sơ đồ tổng quan](docs/kien-truc/1-tong-quan.png)
 
 Trang khách và `/admin` cũng gọi thẳng Supabase, không phải lúc nào cũng đi qua `/api`. Supabase tự chặn theo quyền: khách không đọc được bảng đơn hàng.
 
@@ -63,28 +44,7 @@ Việc hẹn giờ trong `vercel.json` (giờ Việt Nam): 3:00 tách nền ản
 
 ## 2. Luồng đặt hàng
 
-```
- Bấm "Mua ngay"
-      |
- Điền thông tin -> xem lại -> "Xác nhận, lấy mã QR"
-      |
- Supabase tạo đơn DHxxxx + KHÓA GIÀY 5 PHÚT
-      |
- Hiện mã QR có sẵn số tiền và nội dung
-      |
-      +-- tiền vào, đủ, giày còn bán ---> đơn đổi trạng thái
-      |                                     |
-      |                     +---------------+---------------+
-      |                     |                               |
-      |              giao hàng: "paid"            lấy tại shop: "holding"
-      |              giày SOLD OUT                giày "Đang được giữ"
-      |                                                     |
-      |                                       khách tới lấy, shop đổi "Hoàn tất"
-      |                                                     |
-      |                                               giày SOLD OUT
-      |
-      +-- hết 5 phút chưa có tiền ------> giày tự mở bán lại
-```
+![Sơ đồ khách đặt hàng](docs/kien-truc/2-dat-hang.png)
 
 ### Từng bước
 
@@ -130,6 +90,8 @@ Giày hiện "Sold out" thêm 14 ngày rồi tự ẩn khỏi web. Hủy một �
 
 ### 3a. Giữ giày
 
+![Sơ đồ giữ giày](docs/kien-truc/3-giu-giay.png)
+
 Có 2 đường giữ giày đang chạy:
 
 | | Đơn web "Lấy tại shop" | Phiếu cọc |
@@ -150,21 +112,7 @@ Có 2 đường giữ giày đang chạy:
 
 ### 3b. Đăng hàng
 
-```
- File Excel KiotViet (thả vào Telegram, hoặc nhập trong /admin)
-      |
- Web thêm giày mới, trạng thái ẨN (chưa có ảnh)
-      |
- Nhân viên gửi ảnh (Telegram hoặc /admin)
-      |
- Web nén ảnh, lưu kho ảnh, gắn đúng mã
-      |
- Giày TỰ HIỆN lên web ---> máy chủ tách nền ảnh đầu để đặt lên kệ
-      |
- Bài Instagram có sẵn trong "Chờ duyệt"
-      |
- Chủ shop bấm duyệt ---> đăng lên Instagram
-```
+![Sơ đồ đăng hàng](docs/kien-truc/4-dang-hang.png)
 
 **Đưa giày lên**
 - File Excel: web lấy mã, tên, giá, tồn kho. Size là số ở cuối tên, tự đổi ra cm theo bảng size. Tên chưa ghi hãng thì thêm "Onitsuka Tiger".
