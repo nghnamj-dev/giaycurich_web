@@ -16,11 +16,12 @@ export function Header({ lang, t }: { lang: Locale; t: Dict }) {
   }, [open]);
   // Chỉ 2 mục chính hiện trên thanh menu; mọi thứ khác nằm trong nút 3 gạch
   const main = [
-    { href: `/${lang}#kho-giay`, label: t.nav.shop },
+    { href: `/${lang}/kho-giay`, label: t.nav.shop },
     { href: `/${lang}/order-nhat`, label: t.nav.japan },
   ];
   const links = [
     ...main,
+    { href: `/${lang}/kho-giay`, label: t.shop.title },
     { href: `/${lang}/chon-size`, label: t.nav.size },
     { href: `/${lang}/gioi-thieu`, label: t.nav.about },
     { href: `/${lang}/tra-cuu-don`, label: t.lookup.nav },
@@ -51,7 +52,7 @@ export function Header({ lang, t }: { lang: Locale; t: Dict }) {
       {open && (
         <div className="drawer">
           <nav>
-            {[...links, ...extra].map((l, i) => <Link key={l.href} href={l.href} className={i < main.length ? "drawer__main" : undefined} onClick={() => setOpen(false)}>{l.label}</Link>)}
+            {[...links, ...extra].map((l, i) => <Link key={`${i}-${l.href}`} href={l.href} className={i < main.length ? "drawer__main" : undefined} onClick={() => setOpen(false)}>{l.label}</Link>)}
           </nav>
         </div>
       )}

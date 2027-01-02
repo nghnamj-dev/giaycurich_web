@@ -17,7 +17,9 @@ export function SizeFinder({ cms, t }: { cms: number[]; t: Dict }) {
       const fit = cms.filter((c) => c >= v - 0.001 && c <= v + 0.501);
       // không có đôi nào vừa → vẫn lọc theo đúng số cm để hiện "chưa có đôi phù hợp" (không hiện cả kho)
       const pick = fit.length ? fit : [Math.round(v * 2) / 2];
-      router.push(`${pathname}?by=cm&cm=${pick.join(",")}#kho-giay`);
+      // kết quả nằm ở trang Kho giày riêng (/vi/kho-giay)
+      const shop = pathname.endsWith("/kho-giay") ? pathname : `/${pathname.split("/")[1]}/kho-giay`;
+      router.push(`${shop}?by=cm&cm=${pick.join(",")}`);
     }}>
       <label htmlFor="footCm">{t.finder.label}</label>
       <div className="finder__row">
