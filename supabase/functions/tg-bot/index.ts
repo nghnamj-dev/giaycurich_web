@@ -99,6 +99,10 @@ Deno.serve(async (req) => {
       const { data, error } = await sb.rpc("tg_claim_range", { p_chat: b.chat_id, p_from: b.from_id, p_msg: b.message_id, p_code: b.code, p_group: b.media_group_id ?? null, p_dry: !!b.dry });
       return J({ photos: data ?? [], error: error?.message });
     }
+    case "claim_after": { // nhắn mã trước: ảnh nằm ngay sau mã, tới trước mã kế tiếp (dry = chỉ đếm)
+      const { data, error } = await sb.rpc("tg_claim_after", { p_chat: b.chat_id, p_from: b.from_id, p_msg: b.message_id, p_code: b.code, p_dry: !!b.dry });
+      return J({ photos: data ?? [], error: error?.message });
+    }
     case "release": {
       await sb.from("tg_photos").update({ used_for: null }).in("id", b.ids);
       return J({ ok: true });
